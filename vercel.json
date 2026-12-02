@@ -8,7 +8,7 @@
   "rewrites": [
     {
       "source": "/realtime/:path*",
-      "destination": "https://api.encline.example/socket.io/:path*"
+      "destination": "https://encline.onrender.com"
     }
   ],
   "headers": [
