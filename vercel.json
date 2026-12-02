@@ -7,8 +7,12 @@
   "outputDirectory": "frontend/build/web",
   "rewrites": [
     {
+      "source": "/realtime",
+      "destination": "https://encline.onrender.com/socket.io/"
+    },
+    {
       "source": "/realtime/:path*",
-      "destination": "https://encline.onrender.com"
+      "destination": "https://encline.onrender.com/socket.io/:path*"
     }
   ],
   "headers": [
