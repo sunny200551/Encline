@@ -30,6 +30,7 @@ execFileSync(
     'build',
     'web',
     '--release',
+    '--no-web-resources-cdn',
     '--dart-define-from-file=env/app.env.json',
   ],
   {

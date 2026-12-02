@@ -41,7 +41,7 @@ jobs:
         # change the --base-href value to "/your-repo-name/"
         run: |
           cd frontend
-          flutter build web --release --base-href "/encline/" --dart-define-from-file=env/app.env.json
+          flutter build web --release --no-web-resources-cdn --base-href "/encline/" --dart-define-from-file=env/app.env.json
 
       - name: Deploy to GitHub Pages
         uses: JamesIves/github-pages-deploy-action@v4

@@ -69,6 +69,6 @@ cd frontend
 flutter pub get
 flutter analyze
 flutter test
-flutter build web --release --dart-define-from-file=env/app.env.json
+flutter build web --release --no-web-resources-cdn --dart-define-from-file=env/app.env.json
 flutter build apk --release --dart-define-from-file=env/app.env.json
 ```
