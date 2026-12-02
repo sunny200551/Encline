@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'core/constants.dart';
+import 'core/navigation_state.dart';
 import 'core/room_session_controller.dart';
 import 'core/theme_controller.dart';
-import 'screens/splash_screen.dart';
+import 'screens/onboarding/splash_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,13 +19,14 @@ class EnclineApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => ThemeController()),
         ChangeNotifierProvider(create: (_) => RoomSessionController()),
+        ChangeNotifierProvider(create: (_) => AppNavigationState()),
       ],
       child: Consumer<ThemeController>(
         builder: (context, themeController, _) {
           return MaterialApp(
-            title: 'ENCLINE',
+            title: 'Encline',
             debugShowCheckedModeBanner: false,
-            theme: AppTheme.getTheme(themeController.isLightTheme ? Brightness.light : Brightness.dark),
+            theme: themeController.themeData,
             home: const SplashScreen(),
           );
         },

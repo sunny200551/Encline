@@ -34,6 +34,17 @@ jobs:
         run: |
           yes | flutter doctor --android-licenses || true
 
+      - name: Prepare Environment Config
+        env:
+          SIGNALING_URL: ${{ secrets.SIGNALING_URL }}
+        run: |
+          if [ -z "$SIGNALING_URL" ]; then
+            echo "SIGNALING_URL secret is required for release APK builds." >&2
+            exit 1
+          fi
+          mkdir -p frontend/env
+          node -e "const fs=require('fs'); fs.writeFileSync('frontend/env/app.env.json', JSON.stringify({ SIGNALING_URL: process.env.SIGNALING_URL }, null, 2));"
+
       - name: Install Dependencies
         run: |
           cd frontend
@@ -42,7 +53,7 @@ jobs:
       - name: Build Release APK
         run: |
           cd frontend
-          flutter build apk --release
+          flutter build apk --release --dart-define-from-file=env/app.env.json
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4

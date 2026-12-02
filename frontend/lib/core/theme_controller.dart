@@ -1,47 +1,51 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'constants.dart';
+import '../theme/app_theme.dart';
+import '../theme/encline_tokens.dart';
+import 'storage_service.dart';
 
 class ThemeController extends ChangeNotifier {
-  static const String _themePaletteKey = 'encline_theme_palette';
-  String _currentThemeName = 'techBlue';
+  final StorageService _storage;
 
-  String get currentThemeName => _currentThemeName;
-  bool get isLightTheme => _currentThemeName == 'lightCyber';
+  Brightness _brightness = Brightness.dark;
+  EnclineAccent _accent = EnclineAccent.cobalt;
+  bool _isLoaded = false;
 
-  ThemeController() {
-    _loadTheme();
+  ThemeController({StorageService? storage})
+      : _storage = storage ?? StorageService() {
+    _loadFuture = _load();
   }
 
-  Future<void> _loadTheme() async {
-    final prefs = await SharedPreferences.getInstance();
-    final savedTheme = prefs.getString(_themePaletteKey) ?? 'techBlue';
-    _applyTheme(savedTheme);
-  }
+  late final Future<void> _loadFuture;
+  Future<void> get initialized => _loadFuture;
 
-  void setTheme(String name) {
-    if (_currentThemeName == name) return;
-    _applyTheme(name);
-    _saveTheme(name);
-  }
+  Brightness get brightness => _brightness;
+  bool get isDarkMode => _brightness == Brightness.dark;
+  EnclineAccent get accent => _accent;
+  bool get isLoaded => _isLoaded;
 
-  void _applyTheme(String name) {
-    _currentThemeName = name;
-    final palette = AppPalettes.getByName(name);
+  ThemeData get themeData => AppTheme.build(_brightness, _accent);
 
-    // Apply properties to AppColors
-    AppColors.background = palette.background;
-    AppColors.surface = palette.surface;
-    AppColors.surfaceLight = palette.surfaceLight;
-    AppColors.primary = palette.primary;
-    AppColors.secondary = palette.secondary;
-    AppColors.accent = palette.accent;
-
+  Future<void> _load() async {
+    final isDark = await _storage.isDarkMode();
+    final accentName = await _storage.getAccentName();
+    _brightness = isDark ? Brightness.dark : Brightness.light;
+    _accent = EnclineAccent.fromKey(accentName);
+    _isLoaded = true;
     notifyListeners();
   }
 
-  Future<void> _saveTheme(String name) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_themePaletteKey, name);
+  Future<void> setDarkMode(bool dark) async {
+    final target = dark ? Brightness.dark : Brightness.light;
+    if (_brightness == target) return;
+    _brightness = target;
+    notifyListeners();
+    await _storage.setDarkMode(dark);
+  }
+
+  Future<void> setAccent(EnclineAccent accent) async {
+    if (_accent == accent) return;
+    _accent = accent;
+    notifyListeners();
+    await _storage.setAccentName(accent.key);
   }
 }

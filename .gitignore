@@ -1,6 +1,13 @@
 # Dependency directories
 node_modules/
 backend/node_modules/
+backend/.env
+
+# Compile-time app secrets / environment configs
+env/*.json
+!env/*.example.json
+frontend/env/*.json
+!frontend/env/*.example.json
 
 # Build and local files for Flutter
 frontend/.dart_tool/

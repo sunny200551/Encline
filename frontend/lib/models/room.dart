@@ -1,26 +1,23 @@
 import 'dart:convert';
 import 'dart:typed_data';
-import '../core/encryption_service.dart';
 
 class Room {
   final String id;
   final DateTime expirationTime;
   final int messageExpirationMinutes;
   final bool isHost;
-  
-  // Ephemeral keys
+
+  // Ephemeral & identity public keys
   final String myX25519PublicKeyHex;
   final String myEd25519PublicKeyHex;
-  
-  // Peer keys
+
+  // Peer public keys
   String? peerX25519PublicKeyHex;
   String? peerEd25519PublicKeyHex;
-  
-  // Ephemeral private keys for session recovery
+
+  // Ephemeral secrets kept in memory (or native secure storage only, never SharedPreferences)
   String? myX25519PrivateKeyHex;
   String? myEd25519PrivateKeyHex;
-  
-  // Shared symmetric key computed after handshake
   Uint8List? symmetricKey;
 
   Room({
@@ -44,7 +41,8 @@ class Room {
     return diff > 0 ? diff : 0;
   }
 
-  // Convert Room object to Map for storage JSON serialization
+  /// Serializes only non-secret room metadata for recent session listing.
+  /// Private keys and symmetric session keys are intentionally excluded.
   Map<String, dynamic> toMap() {
     return {
       'id': id,
@@ -55,13 +53,9 @@ class Room {
       'myEd25519PublicKeyHex': myEd25519PublicKeyHex,
       'peerX25519PublicKeyHex': peerX25519PublicKeyHex,
       'peerEd25519PublicKeyHex': peerEd25519PublicKeyHex,
-      'symmetricKeyHex': symmetricKey != null ? EncryptionService.bytesToHex(symmetricKey!) : null,
-      'myX25519PrivateKeyHex': myX25519PrivateKeyHex,
-      'myEd25519PrivateKeyHex': myEd25519PrivateKeyHex,
     };
   }
 
-  // Create Room object from Map
   factory Room.fromMap(Map<String, dynamic> map) {
     return Room(
       id: map['id'],
@@ -72,11 +66,6 @@ class Room {
       myEd25519PublicKeyHex: map['myEd25519PublicKeyHex'],
       peerX25519PublicKeyHex: map['peerX25519PublicKeyHex'],
       peerEd25519PublicKeyHex: map['peerEd25519PublicKeyHex'],
-      symmetricKey: map['symmetricKeyHex'] != null 
-          ? EncryptionService.hexToBytes(map['symmetricKeyHex'])
-          : null,
-      myX25519PrivateKeyHex: map['myX25519PrivateKeyHex'],
-      myEd25519PrivateKeyHex: map['myEd25519PrivateKeyHex'],
     );
   }
 

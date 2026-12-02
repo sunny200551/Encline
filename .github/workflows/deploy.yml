@@ -13,24 +13,35 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
 
       - name: Install Flutter SDK
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
-          
+
+      - name: Prepare Environment Config
+        env:
+          SIGNALING_URL: ${{ secrets.SIGNALING_URL }}
+        run: |
+          if [ -z "$SIGNALING_URL" ]; then
+            echo "SIGNALING_URL secret is required for release web builds." >&2
+            exit 1
+          fi
+          mkdir -p frontend/env
+          node -e "const fs=require('fs'); fs.writeFileSync('frontend/env/app.env.json', JSON.stringify({ SIGNALING_URL: process.env.SIGNALING_URL }, null, 2));"
+
       - name: Install Dependencies
         run: |
           cd frontend
           flutter pub get
-          
+
       - name: Build Web App
         # Note: If your GitHub repository is named something other than "encline",
         # change the --base-href value to "/your-repo-name/"
         run: |
           cd frontend
-          flutter build web --release --base-href "/encline/"
+          flutter build web --release --base-href "/encline/" --dart-define-from-file=env/app.env.json
 
       - name: Deploy to GitHub Pages
         uses: JamesIves/github-pages-deploy-action@v4
