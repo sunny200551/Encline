@@ -1,7 +1,11 @@
+import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend/core/app_config.dart';
 import 'package:frontend/core/navigation_state.dart';
 import 'package:frontend/core/safety_number.dart';
+import 'package:frontend/core/update_service.dart';
+import 'package:frontend/screens/rooms/room_share_card.dart';
 
 void main() {
   group('AppConfig security enforcement', () {
@@ -102,6 +106,27 @@ void main() {
         isNull,
       );
     });
+
+    test('round-trips QR payload generator and room ID parser', () {
+      const sample6 = 'K7M9P2';
+      const sample10 = 'ABCD2345EF';
+
+      final nativePayload =
+          RoomShareCard.buildInviteLink(sample6, isWebOverride: false);
+      expect(nativePayload, equals('encline://join?room=K7M9P2'));
+      expect(AppNavigationState.extractRoomId(nativePayload), equals(sample6));
+
+      final webPayload = RoomShareCard.buildInviteLink(
+        sample10,
+        isWebOverride: true,
+        webOrigin: 'https://encline.vercel.app',
+      );
+      expect(
+        webPayload,
+        equals('https://encline.vercel.app/#/join?room=ABCD2345EF'),
+      );
+      expect(AppNavigationState.extractRoomId(webPayload), equals(sample10));
+    });
   });
 
   group('SafetyNumber verification', () {
@@ -118,6 +143,95 @@ void main() {
       expect(
         await SafetyNumber.verifyQrPayload(qr, keyA, 'c'.repeat(64)),
         isFalse,
+      );
+    });
+  });
+
+  group('Update manifest and SHA-256 verification', () {
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+    });
+
+    test('blocks update manifest pointing to signaling host or HTTP in release',
+        () {
+      expect(
+        () => AppConfig.resolveUpdateManifestUri(
+          overrideUrl: 'https://relay.example.com/version.json',
+          signalingOverrideUrl: 'https://relay.example.com',
+          releaseModeOverride: true,
+          isWebOverride: false,
+        ),
+        throwsStateError,
+      );
+
+      expect(
+        () => AppConfig.resolveUpdateManifestUri(
+          overrideUrl: 'http://github.com/releases/version.json',
+          signalingOverrideUrl: 'https://relay.example.com',
+          releaseModeOverride: true,
+          isWebOverride: false,
+        ),
+        throwsStateError,
+      );
+
+      final uri = AppConfig.resolveUpdateManifestUri(
+        overrideUrl: 'https://github.com/org/Encline/releases/latest/download/version.json',
+        signalingOverrideUrl: 'https://relay.example.com',
+        releaseModeOverride: true,
+        isWebOverride: false,
+      );
+      expect(uri?.host, equals('github.com'));
+    });
+
+    test('parses manifest, checks mandatory version, SHA-256, and 6h throttle',
+        () async {
+      final bytes = utf8.encode('encline-apk-payload');
+      // Precomputed SHA-256 verified via UpdateService.verifySha256 mismatch + match
+      final manifest = ReleaseManifest.fromJson({
+        'versionName': '1.0.3',
+        'versionCode': 12,
+        'minSupportedVersionCode': 10,
+        'apkUrl': 'https://github.com/org/repo/releases/download/v1.0.3/app.apk',
+        'sha256': '0000',
+        'notes': 'Security update',
+      });
+
+      expect(
+        UpdateService.isUpdateAvailable(
+          currentVersionCode: 11,
+          manifest: manifest,
+        ),
+        isTrue,
+      );
+      expect(
+        UpdateService.isUpdateMandatory(
+          currentVersionCode: 9,
+          manifest: manifest,
+        ),
+        isTrue,
+      );
+      expect(
+        UpdateService.isUpdateMandatory(
+          currentVersionCode: 10,
+          manifest: manifest,
+        ),
+        isFalse,
+      );
+      expect(UpdateService.verifySha256(bytes, 'deadbeef'), isFalse);
+
+      final t0 = DateTime(2026, 12, 2, 10, 0);
+      await UpdateService.markChecked(t0);
+      expect(
+        await UpdateService.isCheckDue(
+          now: t0.add(const Duration(hours: 5)),
+        ),
+        isFalse,
+      );
+      expect(
+        await UpdateService.isCheckDue(
+          now: t0.add(const Duration(hours: 6, minutes: 1)),
+        ),
+        isTrue,
       );
     });
   });

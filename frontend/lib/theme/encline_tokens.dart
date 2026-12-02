@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 enum EnclineAccent {
-  cobalt('cobalt', 'Cobalt Blue'),
+  cobalt('cobalt', 'Cobalt'),
   teal('teal', 'Pine Teal'),
-  graphite('graphite', 'Slate Graphite');
+  graphite('graphite', 'Graphite');
 
   final String key;
   final String label;
@@ -20,6 +20,7 @@ enum EnclineAccent {
 
 @immutable
 class EnclineTokens extends ThemeExtension<EnclineTokens> {
+  // 8pt grid spacing scale
   final double spaceXs;
   final double spaceSm;
   final double spaceMd;
@@ -27,18 +28,28 @@ class EnclineTokens extends ThemeExtension<EnclineTokens> {
   final double spaceXl;
   final double spaceXxl;
 
+  // Radii: 12 / 16 / 20
   final double radiusSm;
   final double radiusMd;
   final double radiusLg;
 
-  final Color surfaceSubtle;
-  final Color surfaceElevated;
-  final Color borderSubtle;
+  // Surfaces & borders
+  final Color bg;
+  final Color surface1;
+  final Color surface2;
+  final Color surface3;
+  final Color border;
   final Color borderStrong;
-  final Color textPrimary;
-  final Color textSecondary;
-  final Color textMuted;
 
+  // Text hierarchy
+  final Color text1;
+  final Color text2;
+  final Color text3;
+
+  // Semantic accent foreground link color (WCAG AA on bg/surface1)
+  final Color accentText;
+
+  // Status tokens (12% alpha chip bg)
   final Color verified;
   final Color verifiedBg;
   final Color verifiedBorder;
@@ -51,25 +62,29 @@ class EnclineTokens extends ThemeExtension<EnclineTokens> {
   final Color keyMismatchBg;
   final Color keyMismatchBorder;
 
+  final String sansFontFamily;
   final String monoFontFamily;
 
   const EnclineTokens({
     this.spaceXs = 4,
     this.spaceSm = 8,
-    this.spaceMd = 12,
-    this.spaceLg = 16,
-    this.spaceXl = 24,
-    this.spaceXxl = 32,
-    this.radiusSm = 8,
-    this.radiusMd = 12,
-    this.radiusLg = 16,
-    required this.surfaceSubtle,
-    required this.surfaceElevated,
-    required this.borderSubtle,
+    this.spaceMd = 16,
+    this.spaceLg = 24,
+    this.spaceXl = 32,
+    this.spaceXxl = 40,
+    this.radiusSm = 12,
+    this.radiusMd = 16,
+    this.radiusLg = 20,
+    required this.bg,
+    required this.surface1,
+    required this.surface2,
+    required this.surface3,
+    required this.border,
     required this.borderStrong,
-    required this.textPrimary,
-    required this.textSecondary,
-    required this.textMuted,
+    required this.text1,
+    required this.text2,
+    required this.text3,
+    required this.accentText,
     required this.verified,
     required this.verifiedBg,
     required this.verifiedBorder,
@@ -79,8 +94,55 @@ class EnclineTokens extends ThemeExtension<EnclineTokens> {
     required this.keyMismatch,
     required this.keyMismatchBg,
     required this.keyMismatchBorder,
-    this.monoFontFamily = 'EnclineMono',
+    this.sansFontFamily = 'Geist',
+    this.monoFontFamily = 'GeistMono',
   });
+
+  // Compatibility aliases matching existing component expectations
+  Color get surfaceSubtle => surface2;
+  Color get surfaceElevated => surface3;
+  Color get borderSubtle => border;
+  Color get textPrimary => text1;
+  Color get textSecondary => text2;
+  Color get textMuted => text3;
+
+  // Explicit Type Scale: display, title, body, caption, mono
+  TextStyle displayStyle({Color? color}) => TextStyle(
+        fontFamily: sansFontFamily,
+        fontSize: 26,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.5,
+        height: 1.2,
+        color: color ?? text1,
+      );
+
+  TextStyle titleStyle({Color? color, FontWeight fontWeight = FontWeight.w600}) =>
+      TextStyle(
+        fontFamily: sansFontFamily,
+        fontSize: 16,
+        fontWeight: fontWeight,
+        letterSpacing: -0.2,
+        height: 1.35,
+        color: color ?? text1,
+      );
+
+  TextStyle bodyStyle({Color? color, FontWeight fontWeight = FontWeight.w400}) =>
+      TextStyle(
+        fontFamily: sansFontFamily,
+        fontSize: 14,
+        fontWeight: fontWeight,
+        height: 1.45,
+        color: color ?? text2,
+      );
+
+  TextStyle captionStyle({Color? color, FontWeight fontWeight = FontWeight.w500}) =>
+      TextStyle(
+        fontFamily: sansFontFamily,
+        fontSize: 12,
+        fontWeight: fontWeight,
+        height: 1.35,
+        color: color ?? text2,
+      );
 
   TextStyle monoStyle({
     double fontSize = 13,
@@ -93,59 +155,86 @@ class EnclineTokens extends ThemeExtension<EnclineTokens> {
       fontFamily: monoFontFamily,
       fontSize: fontSize,
       fontWeight: fontWeight,
-      color: color ?? textPrimary,
-      letterSpacing: letterSpacing ?? 0.3,
-      height: height,
+      color: color ?? text1,
+      letterSpacing: letterSpacing ?? 0.25,
+      height: height ?? 1.4,
     );
   }
 
-  static const EnclineTokens dark = EnclineTokens(
-    surfaceSubtle: Color(0xFF0E141B),
-    surfaceElevated: Color(0xFF1A222E),
-    borderSubtle: Color(0xFF263142),
-    borderStrong: Color(0xFF3A4960),
-    textPrimary: Color(0xFFF1F5F9),
-    textSecondary: Color(0xFFAEB9C8),
-    textMuted: Color(0xFF94A3B8),
-    verified: Color(0xFF34D399),
-    verifiedBg: Color(0xFF0C2A21),
-    verifiedBorder: Color(0xFF1F6F54),
-    unverified: Color(0xFFFBBF24),
-    unverifiedBg: Color(0xFF2A210D),
-    unverifiedBorder: Color(0xFF785714),
-    keyMismatch: Color(0xFFFCA5A5),
-    keyMismatchBg: Color(0xFF3B1216),
-    keyMismatchBorder: Color(0xFFB91C1C),
-  );
+  TextStyle wordmarkStyle({double fontSize = 18, Color? color}) => TextStyle(
+        fontFamily: sansFontFamily,
+        fontSize: fontSize,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 3.4,
+        color: color ?? text1,
+      );
 
-  static const EnclineTokens light = EnclineTokens(
-    surfaceSubtle: Color(0xFFEDF1F7),
-    surfaceElevated: Color(0xFFE4EAF3),
-    borderSubtle: Color(0xFFD2DCE8),
-    borderStrong: Color(0xFF94A3B8),
-    textPrimary: Color(0xFF0F172A),
-    textSecondary: Color(0xFF334155),
-    textMuted: Color(0xFF475569),
-    verified: Color(0xFF065F46),
-    verifiedBg: Color(0xFFECFDF5),
-    verifiedBorder: Color(0xFFA7F3D0),
-    unverified: Color(0xFF92400E),
-    unverifiedBg: Color(0xFFFFFBEB),
-    unverifiedBorder: Color(0xFFFDE68A),
-    keyMismatch: Color(0xFF991B1B),
-    keyMismatchBg: Color(0xFFFEF2F2),
-    keyMismatchBorder: Color(0xFFFECACA),
-  );
+  static EnclineTokens darkFor(Color accentTextColor) {
+    const v = Color(0xFF34D399);
+    const u = Color(0xFFFBBF24);
+    const m = Color(0xFFF87171);
+    return EnclineTokens(
+      bg: const Color(0xFF000000),
+      surface1: const Color(0xFF0A0A0A),
+      surface2: const Color(0xFF121212),
+      surface3: const Color(0xFF1A1A1A),
+      border: const Color(0xFF1F1F1F),
+      borderStrong: const Color(0xFF2E2E2E),
+      text1: const Color(0xFFFAFAFA),
+      text2: const Color(0xFFA3A3A3),
+      text3: const Color(0xFF7A7A7A),
+      accentText: accentTextColor,
+      verified: v,
+      verifiedBg: v.withValues(alpha: 0.12),
+      verifiedBorder: v.withValues(alpha: 0.30),
+      unverified: u,
+      unverifiedBg: u.withValues(alpha: 0.12),
+      unverifiedBorder: u.withValues(alpha: 0.30),
+      keyMismatch: m,
+      keyMismatchBg: m.withValues(alpha: 0.12),
+      keyMismatchBorder: m.withValues(alpha: 0.30),
+    );
+  }
+
+  static EnclineTokens lightFor(Color accentTextColor) {
+    const v = Color(0xFF047857);
+    const u = Color(0xFF92400E);
+    const m = Color(0xFFB91C1C);
+    return EnclineTokens(
+      bg: const Color(0xFFFFFFFF),
+      surface1: const Color(0xFFFAFAFA),
+      surface2: const Color(0xFFF4F4F5),
+      surface3: const Color(0xFFE4E4E7),
+      border: const Color(0xFFE4E4E7),
+      borderStrong: const Color(0xFFD4D4D8),
+      text1: const Color(0xFF09090B),
+      text2: const Color(0xFF52525B),
+      text3: const Color(0xFF71717A),
+      accentText: accentTextColor,
+      verified: v,
+      verifiedBg: v.withValues(alpha: 0.12),
+      verifiedBorder: v.withValues(alpha: 0.28),
+      unverified: u,
+      unverifiedBg: u.withValues(alpha: 0.12),
+      unverifiedBorder: u.withValues(alpha: 0.28),
+      keyMismatch: m,
+      keyMismatchBg: m.withValues(alpha: 0.12),
+      keyMismatchBorder: m.withValues(alpha: 0.28),
+    );
+  }
 
   @override
   EnclineTokens copyWith({
-    Color? surfaceSubtle,
-    Color? surfaceElevated,
-    Color? borderSubtle,
+    Color? bg,
+    Color? surface1,
+    Color? surface2,
+    Color? surface3,
+    Color? border,
     Color? borderStrong,
-    Color? textPrimary,
-    Color? textSecondary,
-    Color? textMuted,
+    Color? text1,
+    Color? text2,
+    Color? text3,
+    Color? accentText,
     Color? verified,
     Color? verifiedBg,
     Color? verifiedBorder,
@@ -166,13 +255,16 @@ class EnclineTokens extends ThemeExtension<EnclineTokens> {
       radiusSm: radiusSm,
       radiusMd: radiusMd,
       radiusLg: radiusLg,
-      surfaceSubtle: surfaceSubtle ?? this.surfaceSubtle,
-      surfaceElevated: surfaceElevated ?? this.surfaceElevated,
-      borderSubtle: borderSubtle ?? this.borderSubtle,
+      bg: bg ?? this.bg,
+      surface1: surface1 ?? this.surface1,
+      surface2: surface2 ?? this.surface2,
+      surface3: surface3 ?? this.surface3,
+      border: border ?? this.border,
       borderStrong: borderStrong ?? this.borderStrong,
-      textPrimary: textPrimary ?? this.textPrimary,
-      textSecondary: textSecondary ?? this.textSecondary,
-      textMuted: textMuted ?? this.textMuted,
+      text1: text1 ?? this.text1,
+      text2: text2 ?? this.text2,
+      text3: text3 ?? this.text3,
+      accentText: accentText ?? this.accentText,
       verified: verified ?? this.verified,
       verifiedBg: verifiedBg ?? this.verifiedBg,
       verifiedBorder: verifiedBorder ?? this.verifiedBorder,
@@ -182,6 +274,7 @@ class EnclineTokens extends ThemeExtension<EnclineTokens> {
       keyMismatch: keyMismatch ?? this.keyMismatch,
       keyMismatchBg: keyMismatchBg ?? this.keyMismatchBg,
       keyMismatchBorder: keyMismatchBorder ?? this.keyMismatchBorder,
+      sansFontFamily: sansFontFamily,
       monoFontFamily: monoFontFamily,
     );
   }
@@ -190,34 +283,48 @@ class EnclineTokens extends ThemeExtension<EnclineTokens> {
   EnclineTokens lerp(ThemeExtension<EnclineTokens>? other, double t) {
     if (other is! EnclineTokens) return this;
     return EnclineTokens(
-      surfaceSubtle: Color.lerp(surfaceSubtle, other.surfaceSubtle, t)!,
-      surfaceElevated: Color.lerp(surfaceElevated, other.surfaceElevated, t)!,
-      borderSubtle: Color.lerp(borderSubtle, other.borderSubtle, t)!,
+      spaceXs: spaceXs,
+      spaceSm: spaceSm,
+      spaceMd: spaceMd,
+      spaceLg: spaceLg,
+      spaceXl: spaceXl,
+      spaceXxl: spaceXxl,
+      radiusSm: radiusSm,
+      radiusMd: radiusMd,
+      radiusLg: radiusLg,
+      bg: Color.lerp(bg, other.bg, t)!,
+      surface1: Color.lerp(surface1, other.surface1, t)!,
+      surface2: Color.lerp(surface2, other.surface2, t)!,
+      surface3: Color.lerp(surface3, other.surface3, t)!,
+      border: Color.lerp(border, other.border, t)!,
       borderStrong: Color.lerp(borderStrong, other.borderStrong, t)!,
-      textPrimary: Color.lerp(textPrimary, other.textPrimary, t)!,
-      textSecondary: Color.lerp(textSecondary, other.textSecondary, t)!,
-      textMuted: Color.lerp(textMuted, other.textMuted, t)!,
+      text1: Color.lerp(text1, other.text1, t)!,
+      text2: Color.lerp(text2, other.text2, t)!,
+      text3: Color.lerp(text3, other.text3, t)!,
+      accentText: Color.lerp(accentText, other.accentText, t)!,
       verified: Color.lerp(verified, other.verified, t)!,
       verifiedBg: Color.lerp(verifiedBg, other.verifiedBg, t)!,
       verifiedBorder: Color.lerp(verifiedBorder, other.verifiedBorder, t)!,
       unverified: Color.lerp(unverified, other.unverified, t)!,
       unverifiedBg: Color.lerp(unverifiedBg, other.unverifiedBg, t)!,
-      unverifiedBorder: Color.lerp(unverifiedBorder, other.unverifiedBorder, t)!,
+      unverifiedBorder:
+          Color.lerp(unverifiedBorder, other.unverifiedBorder, t)!,
       keyMismatch: Color.lerp(keyMismatch, other.keyMismatch, t)!,
       keyMismatchBg: Color.lerp(keyMismatchBg, other.keyMismatchBg, t)!,
       keyMismatchBorder:
           Color.lerp(keyMismatchBorder, other.keyMismatchBorder, t)!,
+      sansFontFamily: sansFontFamily,
       monoFontFamily: monoFontFamily,
     );
   }
 }
 
 extension BuildContextThemeX on BuildContext {
-  ThemeData get theme => Theme.of(this);
+  EnclineTokens get tokens =>
+      Theme.of(this).extension<EnclineTokens>() ??
+      EnclineTokens.darkFor(const Color(0xFF6C9BFF));
   ColorScheme get colors => Theme.of(this).colorScheme;
   TextTheme get textTheme => Theme.of(this).textTheme;
-  EnclineTokens get tokens =>
-      Theme.of(this).extension<EnclineTokens>() ?? EnclineTokens.dark;
 
   bool get reduceMotion =>
       MediaQuery.maybeDisableAnimationsOf(this) ?? false;

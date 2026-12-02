@@ -26,6 +26,10 @@ dependencies:
   url_launcher: ^6.3.3
   http: ^1.2.1
   permission_handler: ^11.4.0
+  package_info_plus: ^8.3.0
+  image_picker: ^1.1.2
+  crypto: ^3.0.7
+  web: ^1.1.1
 
 dev_dependencies:
   flutter_test:
@@ -37,20 +41,27 @@ dev_dependencies:
 flutter:
   uses-material-design: true
 
+  assets:
+    - assets/fonts/OFL.txt
+
   fonts:
-    - family: EnclineSans
+    - family: Geist
       fonts:
-        - asset: assets/fonts/Roboto-Regular.ttf
+        - asset: assets/fonts/Geist-Regular.ttf
           weight: 400
-        - asset: assets/fonts/Roboto-Medium.ttf
+        - asset: assets/fonts/Geist-Medium.ttf
           weight: 500
-        - asset: assets/fonts/Roboto-Bold.ttf
+        - asset: assets/fonts/Geist-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Geist-Bold.ttf
           weight: 700
-    - family: EnclineMono
+    - family: GeistMono
       fonts:
-        - asset: assets/fonts/RobotoMono-Regular.ttf
+        - asset: assets/fonts/GeistMono-Regular.ttf
           weight: 400
-        - asset: assets/fonts/RobotoMono-Medium.ttf
+        - asset: assets/fonts/GeistMono-Medium.ttf
           weight: 500
-        - asset: assets/fonts/RobotoMono-Bold.ttf
+        - asset: assets/fonts/GeistMono-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/GeistMono-Bold.ttf
           weight: 700

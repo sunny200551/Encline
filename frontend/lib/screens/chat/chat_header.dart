@@ -39,7 +39,7 @@ class ChatHeader extends StatelessWidget {
     final peerPub = controller.activeRoom?.peerEd25519PublicKeyHex ?? '';
 
     final transportLabel =
-        controller.isWebRTCOpen ? 'Direct peer-to-peer' : 'Secure relay';
+        controller.isWebRTCOpen ? 'Direct' : 'Secure relay';
     final transportTone = controller.isWebRTCOpen
         ? EnclineBadgeTone.verified
         : EnclineBadgeTone.neutral;
@@ -52,9 +52,9 @@ class ChatHeader extends StatelessWidget {
         vertical: tokens.spaceSm,
       ),
       decoration: BoxDecoration(
-        color: colors.surface,
+        color: tokens.surface1,
         border: Border(
-          bottom: BorderSide(color: tokens.borderSubtle, width: 1),
+          bottom: BorderSide(color: tokens.border, width: 1),
         ),
       ),
       child: Column(

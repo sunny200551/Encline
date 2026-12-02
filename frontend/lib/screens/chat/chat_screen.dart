@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/room_session_controller.dart';
 import '../../core/safety_number.dart';
@@ -122,6 +124,9 @@ class _ChatScreenState extends State<ChatScreen> {
     final text = _messageController.text.trim();
     if (text.isEmpty) return;
 
+    if (!kIsWeb) {
+      HapticFeedback.lightImpact();
+    }
     context.read<RoomSessionController>().sendMessage(text);
     _messageController.clear();
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToBottom());
@@ -276,23 +281,52 @@ class _ChatScreenState extends State<ChatScreen> {
             controller.matchedContactName == null)
           _buildVerificationPrompt(context, controller),
         Expanded(
-          child: ListView.builder(
-            controller: _scrollController,
-            padding: EdgeInsets.symmetric(
-              horizontal: tokens.spaceLg,
-              vertical: tokens.spaceMd,
-            ),
-            itemCount: controller.messages.length,
-            itemBuilder: (context, index) {
-              final msg = controller.messages[index];
-              return ChatMessageBubble(
-                message: msg,
-                isSessionVerified: controller.isPeerVerified,
-                isKeyMismatch: controller.isKeyMismatch,
-                messageExpirationMinutes: room.messageExpirationMinutes,
-                isCompactContainer: widget.isEmbedded,
-              );
+          child: CallbackShortcuts(
+            bindings: <ShortcutActivator, VoidCallback>{
+              const SingleActivator(LogicalKeyboardKey.escape): () {
+                if (_showTelemetry) {
+                  setState(() => _showTelemetry = false);
+                } else if (_showTrustForm) {
+                  setState(() => _showTrustForm = false);
+                }
+              },
             },
+            child: ListView.builder(
+              controller: _scrollController,
+              padding: EdgeInsets.symmetric(
+                horizontal: tokens.spaceLg,
+                vertical: tokens.spaceMd,
+              ),
+              itemCount: controller.messages.length,
+              itemBuilder: (context, index) {
+                final msg = controller.messages[index];
+                final prev = index > 0 ? controller.messages[index - 1] : null;
+                final needsDateSeparator =
+                    prev == null || !_isSameDay(prev.timestamp, msg.timestamp);
+                final groupedWithPrevious = prev != null &&
+                    !needsDateSeparator &&
+                    !prev.isSystem &&
+                    !msg.isSystem &&
+                    prev.isMe == msg.isMe &&
+                    msg.timestamp.difference(prev.timestamp).inMinutes < 3;
+
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (needsDateSeparator) _DateSeparator(date: msg.timestamp),
+                    ChatMessageBubble(
+                      key: ValueKey(msg.id),
+                      message: msg,
+                      isSessionVerified: controller.isPeerVerified,
+                      isKeyMismatch: controller.isKeyMismatch,
+                      messageExpirationMinutes: room.messageExpirationMinutes,
+                      isCompactContainer: widget.isEmbedded,
+                      groupedWithPrevious: groupedWithPrevious,
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
         ),
         ChatInputBar(
@@ -439,6 +473,58 @@ class _ChatScreenState extends State<ChatScreen> {
               ],
             ),
           ],
+        ],
+      ),
+    );
+  }
+  bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+}
+
+class _DateSeparator extends StatelessWidget {
+  final DateTime date;
+  const _DateSeparator({required this.date});
+
+  String _label() {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final target = DateTime(date.year, date.month, date.day);
+    final diff = today.difference(target).inDays;
+    if (diff == 0) return 'Today';
+    if (diff == 1) return 'Yesterday';
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${date.day} ${months[date.month - 1]} ${date.year}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: tokens.spaceMd),
+      child: Row(
+        children: [
+          const Expanded(child: Divider()),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: tokens.spaceSm + 4),
+            child: Text(
+              _label(),
+              style: tokens.captionStyle(color: tokens.text3),
+            ),
+          ),
+          const Expanded(child: Divider()),
         ],
       ),
     );

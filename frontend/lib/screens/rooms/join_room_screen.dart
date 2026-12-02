@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
@@ -10,6 +13,7 @@ import '../../theme/encline_tokens.dart';
 import '../../widgets/ui/encline_buttons.dart';
 import '../../widgets/ui/encline_card.dart';
 import '../../widgets/ui/encline_input.dart';
+import '../../widgets/ui/encline_sheet.dart';
 import '../chat/chat_screen.dart';
 
 class JoinRoomScreen extends StatefulWidget {
@@ -32,10 +36,8 @@ class JoinRoomScreen extends StatefulWidget {
 
 class _JoinRoomScreenState extends State<JoinRoomScreen> {
   final TextEditingController _inputController = TextEditingController();
-  MobileScannerController? _scannerController;
-
+  final FocusNode _inputFocusNode = FocusNode();
   bool _isProcessing = false;
-  bool _isScanning = false;
 
   @override
   void initState() {
@@ -54,19 +56,23 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
   @override
   void dispose() {
     _inputController.dispose();
-    _scannerController?.dispose();
+    _inputFocusNode.dispose();
     super.dispose();
   }
 
-  Future<void> _toggleScanner() async {
-    if (_isScanning) {
-      await _scannerController?.stop();
-      setState(() => _isScanning = false);
-      return;
-    }
-
+  Future<void> _openFullScreenScanner() async {
     if (!kIsWeb) {
-      final status = await Permission.camera.request();
+      var status = await Permission.camera.status;
+      if (status.isDenied) {
+        status = await Permission.camera.request();
+      }
+
+      if (status.isPermanentlyDenied || status.isRestricted) {
+        if (!mounted) return;
+        await _showCameraSettingsSheet();
+        return;
+      }
+
       if (!status.isGranted) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
@@ -78,14 +84,67 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
       }
     }
 
-    _scannerController ??= MobileScannerController(
-      detectionSpeed: DetectionSpeed.normal,
-      facing: CameraFacing.back,
-      autoStart: false,
+    if (!mounted) return;
+    final scannedRoomId = await Navigator.of(context).push<String>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => const _FullScreenQrScanner(),
+      ),
     );
 
-    setState(() => _isScanning = true);
-    await _scannerController!.start();
+    if (!mounted) return;
+    if (scannedRoomId == '__MANUAL__') {
+      _inputFocusNode.requestFocus();
+      return;
+    }
+    if (scannedRoomId != null && scannedRoomId.isNotEmpty) {
+      _inputController.text = scannedRoomId;
+      await _processRoomInput(scannedRoomId);
+    }
+  }
+
+  Future<void> _showCameraSettingsSheet() {
+    return showEnclineModalSheet<void>(
+      context: context,
+      builder: (ctx) {
+        final tokens = ctx.tokens;
+        return EnclineSheetScaffold(
+          title: 'Camera Access Disabled',
+          trailing: IconButton(
+            icon: const Icon(Icons.close),
+            tooltip: 'Close',
+            onPressed: () => Navigator.of(ctx).pop(),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Camera permission was permanently denied. Open system settings to allow camera access for QR scanning, or enter the room ID manually.',
+                style: tokens.bodyStyle(color: tokens.text2),
+              ),
+              SizedBox(height: tokens.spaceLg),
+              EnclinePrimaryButton(
+                label: 'Open settings',
+                icon: Icons.settings_outlined,
+                onPressed: () async {
+                  Navigator.of(ctx).pop();
+                  await openAppSettings();
+                },
+              ),
+              SizedBox(height: tokens.spaceSm),
+              EnclineSecondaryButton(
+                label: 'Enter code manually',
+                icon: Icons.keyboard_outlined,
+                onPressed: () {
+                  Navigator.of(ctx).pop();
+                  _inputFocusNode.requestFocus();
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Future<void> _processRoomInput(String rawInput) async {
@@ -104,10 +163,6 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
     }
 
     setState(() => _isProcessing = true);
-    await _scannerController?.stop();
-    if (mounted) {
-      setState(() => _isScanning = false);
-    }
 
     try {
       if (!mounted) return;
@@ -147,7 +202,6 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
   Widget build(BuildContext context) {
     final tokens = context.tokens;
     final colors = context.colors;
-
     final currentStep = _isProcessing ? 1 : 0;
 
     final body = SingleChildScrollView(
@@ -170,7 +224,7 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
                     Expanded(
                       child: Text(
                         'Join Private Room',
-                        style: context.textTheme.titleLarge,
+                        style: tokens.titleStyle().copyWith(fontSize: 18),
                       ),
                     ),
                   ],
@@ -179,40 +233,41 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
               ],
               _JoinStepperHeader(currentStep: currentStep),
               SizedBox(height: tokens.spaceXl),
-              if (!_isProcessing) ...[
+              if (!_isProcessing)
                 EnclineCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         'Enter room ID or invite link',
-                        style: context.textTheme.titleMedium,
+                        style: tokens.titleStyle(),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Only the room ID is read from links or QR codes. Connection always uses your configured trusted relay.',
-                        style: context.textTheme.bodySmall,
+                        'Only the room ID is read from links or QR codes.',
+                        style: tokens.bodyStyle(color: tokens.text2),
                       ),
                       SizedBox(height: tokens.spaceLg),
-                      EnclineTextField(
-                        controller: _inputController,
-                        label: 'Room ID or link',
-                        hintText: 'ABC123 or invite link',
-                        monospace: true,
-                        prefixIcon: Icons.vpn_key_outlined,
-                        textCapitalization: TextCapitalization.characters,
-                        onSubmitted: _processRoomInput,
+                      Focus(
+                        focusNode: _inputFocusNode,
+                        child: EnclineTextField(
+                          controller: _inputController,
+                          label: 'Room ID or link',
+                          hintText: 'ABC123 or invite link',
+                          monospace: true,
+                          prefixIcon: Icons.vpn_key_outlined,
+                          textCapitalization: TextCapitalization.characters,
+                          onSubmitted: _processRoomInput,
+                        ),
                       ),
                       SizedBox(height: tokens.spaceLg),
                       Row(
                         children: [
                           Expanded(
                             child: EnclineSecondaryButton(
-                              label: _isScanning ? 'Stop Scanner' : 'Scan QR',
-                              icon: _isScanning
-                                  ? Icons.videocam_off_outlined
-                                  : Icons.qr_code_scanner,
-                              onPressed: _toggleScanner,
+                              label: 'Scan QR',
+                              icon: Icons.qr_code_scanner,
+                              onPressed: _openFullScreenScanner,
                             ),
                           ),
                           SizedBox(width: tokens.spaceMd),
@@ -228,45 +283,8 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
                       ),
                     ],
                   ),
-                ),
-                if (_isScanning && _scannerController != null) ...[
-                  SizedBox(height: tokens.spaceLg),
-                  EnclineCard(
-                    padding: EdgeInsets.all(tokens.spaceSm),
-                    child: Column(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(tokens.radiusMd),
-                          child: SizedBox(
-                            height: 260,
-                            width: double.infinity,
-                            child: MobileScanner(
-                              controller: _scannerController!,
-                              onDetect: (capture) {
-                                for (final barcode in capture.barcodes) {
-                                  final raw = barcode.rawValue;
-                                  if (raw != null && raw.trim().isNotEmpty) {
-                                    _inputController.text =
-                                        AppNavigationState.extractRoomId(raw) ??
-                                            raw;
-                                    _processRoomInput(raw);
-                                    break;
-                                  }
-                                }
-                              },
-                            ),
-                          ),
-                        ),
-                        SizedBox(height: tokens.spaceSm),
-                        Text(
-                          'Point your camera at the peer\'s room QR code.',
-                          style: context.textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ] else ...[
+                )
+              else
                 EnclineCard(
                   child: Padding(
                     padding: EdgeInsets.symmetric(vertical: tokens.spaceXl),
@@ -276,19 +294,18 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
                         SizedBox(height: tokens.spaceLg),
                         Text(
                           'Connecting & negotiating keys',
-                          style: context.textTheme.titleMedium,
+                          style: tokens.titleStyle(),
                         ),
                         SizedBox(height: tokens.spaceXs),
                         Text(
                           'Performing X25519 key agreement and Ed25519 signature check...',
                           textAlign: TextAlign.center,
-                          style: context.textTheme.bodyMedium,
+                          style: tokens.bodyStyle(color: tokens.text2),
                         ),
                       ],
                     ),
                   ),
                 ),
-              ],
             ],
           ),
         ),
@@ -304,6 +321,395 @@ class _JoinRoomScreenState extends State<JoinRoomScreen> {
       body: SafeArea(child: body),
     );
   }
+}
+
+class _FullScreenQrScanner extends StatefulWidget {
+  const _FullScreenQrScanner();
+
+  @override
+  State<_FullScreenQrScanner> createState() => _FullScreenQrScannerState();
+}
+
+class _FullScreenQrScannerState extends State<_FullScreenQrScanner>
+    with WidgetsBindingObserver {
+  late final MobileScannerController _controller;
+  final ImagePicker _imagePicker = ImagePicker();
+  DateTime? _lastDetectAt;
+  bool _handledMatch = false;
+  bool _analyzingGallery = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _controller = MobileScannerController(
+      detectionSpeed: DetectionSpeed.normal,
+      facing: CameraFacing.back,
+      formats: const [BarcodeFormat.qrCode],
+      autoStart: false,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _startScanner();
+    });
+  }
+
+  Future<void> _startScanner() async {
+    if (!mounted || _handledMatch) return;
+    try {
+      await _controller.start();
+    } on MobileScannerException catch (e) {
+      AppLogger.warn('Scanner start exception: ${e.errorCode.name}');
+    } catch (e) {
+      AppLogger.warn('Scanner start failed (${e.runtimeType})');
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_controller.value.hasCameraPermission) return;
+    switch (state) {
+      case AppLifecycleState.resumed:
+        if (!_handledMatch) {
+          unawaited(_startScanner());
+        }
+      case AppLifecycleState.inactive:
+      case AppLifecycleState.paused:
+      case AppLifecycleState.detached:
+      case AppLifecycleState.hidden:
+        unawaited(_controller.stop());
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_controller.dispose());
+    super.dispose();
+  }
+
+  Future<void> _handleCapture(BarcodeCapture capture) async {
+    if (_handledMatch) return;
+    final now = DateTime.now();
+    if (_lastDetectAt != null &&
+        now.difference(_lastDetectAt!) < const Duration(milliseconds: 800)) {
+      return;
+    }
+
+    for (final barcode in capture.barcodes) {
+      final raw = barcode.rawValue;
+      if (raw == null || raw.trim().isEmpty) continue;
+      final roomId = AppNavigationState.extractRoomId(raw);
+      if (roomId == null) {
+        _lastDetectAt = now;
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('QR code does not contain an Encline room ID.'),
+            ),
+          );
+        }
+        return;
+      }
+
+      _handledMatch = true;
+      _lastDetectAt = now;
+      if (!kIsWeb) {
+        await HapticFeedback.mediumImpact();
+      }
+      await _controller.stop();
+      if (!mounted) return;
+      Navigator.of(context).pop(roomId);
+      return;
+    }
+  }
+
+  Future<void> _pickFromGallery() async {
+    if (_analyzingGallery || _handledMatch) return;
+    setState(() => _analyzingGallery = true);
+    try {
+      final picked = await _imagePicker.pickImage(source: ImageSource.gallery);
+      if (picked == null) return;
+      final capture = await _controller.analyzeImage(picked.path);
+      if (!mounted) return;
+      if (capture != null && capture.barcodes.isNotEmpty) {
+        await _handleCapture(capture);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No valid Encline QR code found in that image.'),
+          ),
+        );
+      }
+    } catch (e) {
+      AppLogger.warn('Gallery QR analysis failed');
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not read QR from selected image.')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _analyzingGallery = false);
+      }
+    }
+  }
+
+  String _readableScannerError(MobileScannerException error) {
+    switch (error.errorCode) {
+      case MobileScannerErrorCode.permissionDenied:
+        return 'Camera permission was denied. Enable it in system settings or pick a QR image from gallery.';
+      case MobileScannerErrorCode.unsupported:
+        return 'Live camera scanning is unavailable on this device. Pick a QR image or enter the room ID manually.';
+      case MobileScannerErrorCode.controllerUninitialized:
+      case MobileScannerErrorCode.controllerInitializing:
+      case MobileScannerErrorCode.controllerNotAttached:
+      case MobileScannerErrorCode.controllerDisposed:
+      case MobileScannerErrorCode.controllerAlreadyInitialized:
+      case MobileScannerErrorCode.genericError:
+        return 'Unable to start camera preview. Try again, pick from gallery, or enter the room ID manually.';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          MobileScanner(
+            controller: _controller,
+            onDetect: _handleCapture,
+            errorBuilder: (context, error) {
+              return Container(
+                color: tokens.bg,
+                padding: EdgeInsets.all(tokens.spaceLg),
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.videocam_off_outlined,
+                          size: 40,
+                          color: tokens.keyMismatch,
+                        ),
+                        SizedBox(height: tokens.spaceMd),
+                        Text(
+                          'Camera Unavailable',
+                          style: tokens.titleStyle(),
+                        ),
+                        SizedBox(height: tokens.spaceSm),
+                        Text(
+                          _readableScannerError(error),
+                          textAlign: TextAlign.center,
+                          style: tokens.bodyStyle(color: tokens.text2),
+                        ),
+                        SizedBox(height: tokens.spaceLg),
+                        if (error.errorCode ==
+                            MobileScannerErrorCode.permissionDenied) ...[
+                          EnclinePrimaryButton(
+                            label: 'Open settings',
+                            icon: Icons.settings_outlined,
+                            onPressed: openAppSettings,
+                          ),
+                          SizedBox(height: tokens.spaceSm),
+                        ],
+                        EnclineSecondaryButton(
+                          label: 'Retry camera',
+                          icon: Icons.refresh,
+                          onPressed: _startScanner,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+            overlayBuilder: (context, constraints) {
+              return CustomPaint(
+                size: Size(constraints.maxWidth, constraints.maxHeight),
+                painter: _CornerBracketPainter(color: tokens.accentText),
+              );
+            },
+          ),
+          SafeArea(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: tokens.spaceMd,
+                    vertical: tokens.spaceSm,
+                  ),
+                  child: Row(
+                    children: [
+                      _ScannerCircleButton(
+                        icon: Icons.close,
+                        tooltip: 'Close scanner',
+                        onPressed: () => Navigator.of(context).pop(),
+                      ),
+                      const Spacer(),
+                      ValueListenableBuilder<MobileScannerState>(
+                        valueListenable: _controller,
+                        builder: (context, state, _) {
+                          final available =
+                              state.torchState != TorchState.unavailable;
+                          final torchOn = state.torchState == TorchState.on;
+                          if (!available) return const SizedBox.shrink();
+                          return _ScannerCircleButton(
+                            icon: torchOn
+                                ? Icons.flashlight_on
+                                : Icons.flashlight_off_outlined,
+                            tooltip: torchOn ? 'Turn torch off' : 'Turn torch on',
+                            onPressed: _controller.toggleTorch,
+                          );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  margin: EdgeInsets.all(tokens.spaceMd),
+                  padding: EdgeInsets.all(tokens.spaceMd),
+                  decoration: BoxDecoration(
+                    color: tokens.surface1,
+                    borderRadius: BorderRadius.circular(tokens.radiusLg),
+                    border: Border.all(color: tokens.borderStrong, width: 1),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Align the peer\'s room QR code inside the brackets.',
+                        textAlign: TextAlign.center,
+                        style: tokens.bodyStyle(color: tokens.text2),
+                      ),
+                      SizedBox(height: tokens.spaceMd),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: EnclineSecondaryButton(
+                              label: _analyzingGallery
+                                  ? 'Reading...'
+                                  : 'Pick from gallery',
+                              icon: Icons.photo_library_outlined,
+                              isLoading: _analyzingGallery,
+                              onPressed:
+                                  _analyzingGallery ? null : _pickFromGallery,
+                            ),
+                          ),
+                          SizedBox(width: tokens.spaceSm),
+                          Expanded(
+                            child: EnclineSecondaryButton(
+                              label: 'Enter code manually',
+                              icon: Icons.keyboard_outlined,
+                              onPressed: () =>
+                                  Navigator.of(context).pop('__MANUAL__'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ScannerCircleButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  const _ScannerCircleButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.tokens;
+    return IconButton(
+      onPressed: onPressed,
+      tooltip: tooltip,
+      icon: Icon(icon, color: tokens.text1),
+      style: ButtonStyle(
+        minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
+        backgroundColor: WidgetStatePropertyAll(tokens.surface1),
+        side: WidgetStatePropertyAll(
+          BorderSide(color: tokens.borderStrong, width: 1),
+        ),
+        shape: const WidgetStatePropertyAll(CircleBorder()),
+      ),
+    );
+  }
+}
+
+class _CornerBracketPainter extends CustomPainter {
+  final Color color;
+  _CornerBracketPainter({required this.color});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final boxSize = (size.shortestSide * 0.62).clamp(180.0, 280.0);
+    final left = (size.width - boxSize) / 2;
+    final top = (size.height - boxSize) / 2 - 24;
+    final right = left + boxSize;
+    final bottom = top + boxSize;
+    const cornerLen = 28.0;
+
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.square;
+
+    // Top-left
+    canvas.drawLine(Offset(left, top + cornerLen), Offset(left, top), paint);
+    canvas.drawLine(Offset(left, top), Offset(left + cornerLen, top), paint);
+
+    // Top-right
+    canvas.drawLine(Offset(right - cornerLen, top), Offset(right, top), paint);
+    canvas.drawLine(Offset(right, top), Offset(right, top + cornerLen), paint);
+
+    // Bottom-left
+    canvas.drawLine(
+      Offset(left, bottom - cornerLen),
+      Offset(left, bottom),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(left, bottom),
+      Offset(left + cornerLen, bottom),
+      paint,
+    );
+
+    // Bottom-right
+    canvas.drawLine(
+      Offset(right - cornerLen, bottom),
+      Offset(right, bottom),
+      paint,
+    );
+    canvas.drawLine(
+      Offset(right, bottom - cornerLen),
+      Offset(right, bottom),
+      paint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _CornerBracketPainter oldDelegate) =>
+      oldDelegate.color != color;
 }
 
 class _JoinStepperHeader extends StatelessWidget {
@@ -329,13 +735,9 @@ class _JoinStepperHeader extends StatelessWidget {
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: (active || done)
-                      ? colors.primary
-                      : tokens.surfaceElevated,
+                  color: (active || done) ? colors.primary : tokens.surface2,
                   border: Border.all(
-                    color: (active || done)
-                        ? colors.primary
-                        : tokens.borderSubtle,
+                    color: (active || done) ? colors.primary : tokens.border,
                   ),
                 ),
                 child: Text(
@@ -343,9 +745,8 @@ class _JoinStepperHeader extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: (active || done)
-                        ? colors.onPrimary
-                        : tokens.textSecondary,
+                    color:
+                        (active || done) ? colors.onPrimary : tokens.textSecondary,
                   ),
                 ),
               ),
@@ -356,7 +757,7 @@ class _JoinStepperHeader extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 13,
-                    fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+                    fontWeight: active ? FontWeight.w600 : FontWeight.w500,
                     color: active ? tokens.textPrimary : tokens.textSecondary,
                   ),
                 ),

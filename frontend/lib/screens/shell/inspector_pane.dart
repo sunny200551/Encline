@@ -1,42 +1,79 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/room_session_controller.dart';
 import '../../core/safety_number.dart';
 import '../../theme/encline_tokens.dart';
 import '../../widgets/identicon.dart';
 import '../../widgets/ui/encline_buttons.dart';
-import '../../widgets/ui/encline_card.dart';
 import '../../widgets/ui/encline_chip.dart';
 
 class InspectorPane extends StatelessWidget {
   final RoomSessionController session;
   final VoidCallback onCompareSafetyNumber;
   final VoidCallback onSetupReconnection;
+  final VoidCallback onCollapse;
 
   const InspectorPane({
     super.key,
     required this.session,
     required this.onCompareSafetyNumber,
     required this.onSetupReconnection,
+    required this.onCollapse,
   });
 
   @override
   Widget build(BuildContext context) {
     final tokens = context.tokens;
-    final colors = context.colors;
     final room = session.activeRoom;
 
     return Container(
+      height: double.infinity,
       decoration: BoxDecoration(
-        color: colors.surface,
+        color: tokens.surface1,
         border: Border(
-          left: BorderSide(color: tokens.borderSubtle, width: 1),
+          left: BorderSide(color: tokens.border, width: 1),
         ),
       ),
-      child: SingleChildScrollView(
-        padding: EdgeInsets.all(tokens.spaceLg),
-        child: room == null
-            ? _buildIdleInspector(context)
-            : _buildActiveRoomInspector(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: EdgeInsets.fromLTRB(
+              tokens.spaceMd,
+              tokens.spaceSm,
+              tokens.spaceXs,
+              tokens.spaceSm,
+            ),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: tokens.border, width: 1),
+              ),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    room == null ? 'Session Inspector' : 'Live Session',
+                    style: tokens.titleStyle().copyWith(fontSize: 14),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.chevron_right, size: 20),
+                  tooltip: 'Collapse inspector',
+                  onPressed: onCollapse,
+                ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.all(tokens.spaceMd),
+              child: room == null
+                  ? _buildIdleInspector(context)
+                  : _buildActiveRoomInspector(context),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -48,57 +85,57 @@ class InspectorPane extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Session Inspector', style: context.textTheme.titleMedium),
-        SizedBox(height: tokens.spaceMd),
-        EnclineCard(
-          backgroundColor: tokens.surfaceSubtle,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+        Row(
+          children: [
+            IdenticonWidget(publicKeyHex: pubKey, size: 40),
+            SizedBox(width: tokens.spaceSm + 4),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  IdenticonWidget(publicKeyHex: pubKey, size: 40),
-                  SizedBox(width: tokens.spaceMd),
-                  Expanded(
-                    child: Text(
-                      'Local Device Identity',
-                      style: context.textTheme.titleMedium,
-                    ),
-                  ),
+                  Text('Device Identity', style: tokens.titleStyle().copyWith(fontSize: 14)),
+                  Text('Ed25519 key fingerprint', style: tokens.captionStyle()),
                 ],
               ),
-              SizedBox(height: tokens.spaceMd),
-              Text(
-                pubKey.isEmpty
-                    ? 'Generating Ed25519 key...'
-                    : SafetyNumber.formatFingerprint(pubKey, maxGroups: 8),
-                style: tokens.monoStyle(
-                  fontSize: 12,
-                  color: tokens.textSecondary,
-                  height: 1.5,
-                ),
+            ),
+            if (pubKey.isNotEmpty)
+              IconButton(
+                icon: const Icon(Icons.copy, size: 18),
+                tooltip: 'Copy fingerprint',
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: pubKey));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Identity fingerprint copied.')),
+                  );
+                },
               ),
-            ],
-          ),
+          ],
         ),
         SizedBox(height: tokens.spaceMd),
-        EnclineCard(
-          backgroundColor: tokens.surfaceSubtle,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Cipher Suite', style: context.textTheme.titleMedium),
-              SizedBox(height: tokens.spaceSm),
-              Text(
-                'X25519 ECDH · Ed25519 Signatures · ChaCha20-Poly1305 AEAD',
-                style: tokens.monoStyle(
-                  fontSize: 11.5,
-                  color: tokens.textSecondary,
-                  height: 1.5,
-                ),
-              ),
-            ],
+        Container(
+          padding: EdgeInsets.all(tokens.spaceMd),
+          decoration: BoxDecoration(
+            color: tokens.surface2,
+            borderRadius: BorderRadius.circular(tokens.radiusSm),
+            border: Border.all(color: tokens.border, width: 1),
           ),
+          child: SelectableText(
+            pubKey.isEmpty
+                ? 'Generating device key...'
+                : SafetyNumber.formatFingerprint(pubKey, maxGroups: 8),
+            style: tokens.monoStyle(
+              fontSize: 12,
+              color: tokens.text2,
+              height: 1.5,
+            ),
+          ),
+        ),
+        SizedBox(height: tokens.spaceLg),
+        const Divider(),
+        SizedBox(height: tokens.spaceMd),
+        Text(
+          'Session telemetry, safety number comparison, and reconnection controls appear here once a room is open.',
+          style: tokens.bodyStyle(color: tokens.text2),
         ),
       ],
     );
@@ -110,7 +147,7 @@ class InspectorPane extends StatelessWidget {
 
     final transportBadge = session.isWebRTCOpen
         ? const EnclineStatusBadge(
-            label: 'Direct peer-to-peer',
+            label: 'Direct',
             icon: Icons.link,
             tone: EnclineBadgeTone.verified,
           )
@@ -122,18 +159,18 @@ class InspectorPane extends StatelessWidget {
 
     final verificationBadge = session.isKeyMismatch
         ? const EnclineStatusBadge(
-            label: 'Identity Key Mismatch',
+            label: 'Key mismatch',
             icon: Icons.warning_amber_rounded,
             tone: EnclineBadgeTone.mismatch,
           )
         : (session.isSafetyVerified
             ? const EnclineStatusBadge(
-                label: 'Safety Number Verified',
+                label: 'Verified',
                 icon: Icons.verified,
                 tone: EnclineBadgeTone.verified,
               )
             : const EnclineStatusBadge(
-                label: 'Unverified Peer',
+                label: 'Unverified',
                 icon: Icons.gpp_maybe_outlined,
                 tone: EnclineBadgeTone.unverified,
               ));
@@ -141,62 +178,43 @@ class InspectorPane extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Security Inspector', style: context.textTheme.titleMedium),
-        SizedBox(height: tokens.spaceMd),
-        EnclineCard(
-          backgroundColor: tokens.surfaceSubtle,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Transport & Verification',
-                  style: context.textTheme.labelMedium),
-              SizedBox(height: tokens.spaceSm),
-              Wrap(
-                spacing: tokens.spaceSm,
-                runSpacing: tokens.spaceSm,
-                children: [
-                  transportBadge,
-                  verificationBadge,
-                ],
-              ),
-              SizedBox(height: tokens.spaceMd),
-              Text(
-                'Latency: ${session.latency != null ? '${session.latency} ms' : 'Measuring...'}',
-                style: tokens.monoStyle(
-                  fontSize: 12,
-                  color: tokens.textSecondary,
-                ),
-              ),
-            ],
-          ),
+        Text('Status', style: tokens.captionStyle()),
+        SizedBox(height: tokens.spaceSm),
+        Wrap(
+          spacing: tokens.spaceSm,
+          runSpacing: tokens.spaceSm,
+          children: [transportBadge, verificationBadge],
         ),
         SizedBox(height: tokens.spaceMd),
-        EnclineCard(
-          backgroundColor: tokens.surfaceSubtle,
+        Text(
+          'Latency: ${session.latency != null ? '${session.latency} ms' : 'Measuring...'}',
+          style: tokens.monoStyle(fontSize: 12, color: tokens.text2),
+        ),
+        SizedBox(height: tokens.spaceLg),
+        const Divider(),
+        SizedBox(height: tokens.spaceMd),
+        Text('Session Keys', style: tokens.captionStyle()),
+        SizedBox(height: tokens.spaceSm),
+        Container(
+          padding: EdgeInsets.all(tokens.spaceMd),
+          decoration: BoxDecoration(
+            color: tokens.surface2,
+            borderRadius: BorderRadius.circular(tokens.radiusSm),
+            border: Border.all(color: tokens.border, width: 1),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Session Keys', style: context.textTheme.labelMedium),
-              SizedBox(height: tokens.spaceSm),
+              Text('Room ${room.id}', style: tokens.monoStyle(fontSize: 13)),
+              SizedBox(height: tokens.spaceXs),
               Text(
-                'Room ID: ${room.id}',
-                style: tokens.monoStyle(fontSize: 12.5),
+                'Local: ${SafetyNumber.shortFingerprint(room.myX25519PublicKeyHex)}',
+                style: tokens.monoStyle(fontSize: 11.5, color: tokens.text2),
               ),
               SizedBox(height: tokens.spaceXs),
               Text(
-                'Local X25519: ${SafetyNumber.shortFingerprint(room.myX25519PublicKeyHex)}',
-                style: tokens.monoStyle(
-                  fontSize: 11.5,
-                  color: tokens.textSecondary,
-                ),
-              ),
-              SizedBox(height: tokens.spaceXs),
-              Text(
-                'Peer X25519: ${room.peerX25519PublicKeyHex != null ? SafetyNumber.shortFingerprint(room.peerX25519PublicKeyHex!) : 'Waiting...'}',
-                style: tokens.monoStyle(
-                  fontSize: 11.5,
-                  color: tokens.textSecondary,
-                ),
+                'Peer: ${room.peerX25519PublicKeyHex != null ? SafetyNumber.shortFingerprint(room.peerX25519PublicKeyHex!) : 'Waiting...'}',
+                style: tokens.monoStyle(fontSize: 11.5, color: tokens.text2),
               ),
             ],
           ),

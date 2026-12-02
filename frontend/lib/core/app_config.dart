@@ -9,6 +9,9 @@ class SocketTarget {
 
 class AppConfig {
   static const String _envSignalingUrl = String.fromEnvironment('SIGNALING_URL');
+  static const String _envUpdateManifestUrl = String.fromEnvironment(
+    'UPDATE_MANIFEST_URL',
+  );
 
   /// Resolves and validates the compile-time signaling endpoint.
   ///
@@ -113,5 +116,58 @@ class AppConfig {
         ? 'https'
         : (parsed.scheme == 'ws' ? 'http' : parsed.scheme);
     return parsed.replace(scheme: httpScheme, path: '/health', query: null, fragment: null);
+  }
+
+  /// Resolves the compile-time update manifest URL (`UPDATE_MANIFEST_URL`).
+  ///
+  /// Never hardcoded; release builds require `https://`, and the host must not
+  /// match the configured signaling server.
+  static Uri? resolveUpdateManifestUri({
+    String? overrideUrl,
+    String? signalingOverrideUrl,
+    bool? releaseModeOverride,
+    bool? isWebOverride,
+  }) {
+    final isRelease = releaseModeOverride ?? kReleaseMode;
+    final isWeb = isWebOverride ?? kIsWeb;
+    final raw = (overrideUrl ?? _envUpdateManifestUrl).trim();
+    if (raw.isEmpty) return null;
+
+    final parsed = Uri.tryParse(raw);
+    if (parsed == null || parsed.host.isEmpty) {
+      throw StateError('Invalid UPDATE_MANIFEST_URL configuration.');
+    }
+
+    final scheme = parsed.scheme.toLowerCase();
+    if (isRelease && scheme != 'https') {
+      throw StateError(
+        'UPDATE_MANIFEST_URL must use https:// in release builds.',
+      );
+    }
+    if (scheme != 'https' && scheme != 'http') {
+      throw StateError('Unsupported UPDATE_MANIFEST_URL scheme: $scheme');
+    }
+
+    try {
+      final sig = resolveSignalingUrl(
+        overrideUrl: signalingOverrideUrl,
+        releaseModeOverride: releaseModeOverride,
+        isWebOverride: isWeb,
+      );
+      if (!sig.startsWith('/')) {
+        final sigUri = Uri.tryParse(sig);
+        if (sigUri != null &&
+            sigUri.host.isNotEmpty &&
+            sigUri.host.toLowerCase() == parsed.host.toLowerCase()) {
+          throw StateError(
+            'UPDATE_MANIFEST_URL must not point to the signaling server.',
+          );
+        }
+      }
+    } on StateError {
+      rethrow;
+    } catch (_) {}
+
+    return parsed;
   }
 }

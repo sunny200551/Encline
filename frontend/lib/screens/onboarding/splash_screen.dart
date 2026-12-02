@@ -4,8 +4,8 @@ import '../../core/room_session_controller.dart';
 import '../../core/storage_service.dart';
 import '../../core/theme_controller.dart';
 import '../../theme/encline_tokens.dart';
-import 'onboarding_screen.dart';
 import '../shell/app_shell.dart';
+import 'onboarding_screen.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -14,16 +14,34 @@ class SplashScreen extends StatefulWidget {
   State<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends State<SplashScreen>
+    with SingleTickerProviderStateMixin {
   final StorageService _storage = StorageService();
+  late final AnimationController _fadeController;
   bool _navigated = false;
 
   @override
   void initState() {
     super.initState();
+    _fadeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 240),
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (context.reduceMotion) {
+        _fadeController.value = 1.0;
+      } else {
+        _fadeController.forward();
+      }
       _initializeAndNavigate();
     });
+  }
+
+  @override
+  void dispose() {
+    _fadeController.dispose();
+    super.dispose();
   }
 
   Future<void> _initializeAndNavigate() async {
@@ -44,7 +62,7 @@ class _SplashScreenState extends State<SplashScreen> {
 
     final nextPage =
         onboardingComplete ? const AppShell() : const OnboardingScreen();
-    final duration = context.motionDuration(const Duration(milliseconds: 220));
+    final duration = context.motionDuration(const Duration(milliseconds: 200));
 
     Navigator.of(context).pushReplacement(
       PageRouteBuilder(
@@ -60,55 +78,38 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final tokens = context.tokens;
 
     return Scaffold(
+      backgroundColor: tokens.bg,
       body: SafeArea(
         child: Center(
-          child: Padding(
-            padding: EdgeInsets.all(tokens.spaceXl),
+          child: FadeTransition(
+            opacity: _fadeController,
             child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Semantics(
                   label: 'Encline security mark',
                   child: Container(
-                    width: 72,
-                    height: 72,
+                    width: 68,
+                    height: 68,
                     decoration: BoxDecoration(
-                      color: colors.surface,
+                      color: tokens.surface1,
                       borderRadius: BorderRadius.circular(tokens.radiusLg),
                       border: Border.all(color: tokens.borderStrong, width: 1),
                     ),
                     child: Icon(
                       Icons.verified_user_outlined,
-                      size: 36,
-                      color: colors.primary,
+                      size: 32,
+                      color: tokens.accentText,
                     ),
                   ),
                 ),
-                SizedBox(height: tokens.spaceXl),
+                SizedBox(height: tokens.spaceLg),
                 Text(
                   'ENCLINE',
-                  style: context.textTheme.headlineLarge?.copyWith(
-                    letterSpacing: 4,
-                  ),
-                ),
-                SizedBox(height: tokens.spaceSm),
-                Text(
-                  'Ephemeral Rooms. Verifiable Privacy.',
-                  textAlign: TextAlign.center,
-                  style: context.textTheme.bodyMedium,
-                ),
-                SizedBox(height: tokens.spaceXl),
-                SizedBox(
-                  width: 24,
-                  height: 24,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: colors.primary,
-                  ),
+                  style: tokens.wordmarkStyle(fontSize: 20),
                 ),
               ],
             ),

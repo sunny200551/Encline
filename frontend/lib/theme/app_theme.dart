@@ -6,163 +6,124 @@ class AppTheme {
     final isDark = brightness == Brightness.dark;
     switch (accent) {
       case EnclineAccent.cobalt:
-        return isDark ? const Color(0xFF60A5FA) : const Color(0xFF1D4ED8);
+        return isDark ? const Color(0xFF2F6BFF) : const Color(0xFF1D4ED8);
       case EnclineAccent.teal:
-        return isDark ? const Color(0xFF2DD4BF) : const Color(0xFF0F766E);
+        return const Color(0xFF14B8A6);
       case EnclineAccent.graphite:
-        return isDark ? const Color(0xFFCBD5E1) : const Color(0xFF334155);
+        return isDark ? const Color(0xFFE5E5E5) : const Color(0xFF18181B);
     }
   }
 
   static Color _onPrimaryFor(Brightness brightness, EnclineAccent accent) {
     final isDark = brightness == Brightness.dark;
-    if (isDark) {
-      return const Color(0xFF08101A);
+    switch (accent) {
+      case EnclineAccent.cobalt:
+        return Colors.white;
+      case EnclineAccent.teal:
+        return Colors.black;
+      case EnclineAccent.graphite:
+        return isDark ? Colors.black : Colors.white;
     }
-    return Colors.white;
   }
 
-  static Color _secondaryFor(Brightness brightness, EnclineAccent accent) {
+  static Color _accentTextFor(Brightness brightness, EnclineAccent accent) {
     final isDark = brightness == Brightness.dark;
     switch (accent) {
       case EnclineAccent.cobalt:
-        return isDark ? const Color(0xFF93C5FD) : const Color(0xFF1E40AF);
+        return isDark ? const Color(0xFF6C9BFF) : const Color(0xFF1D4ED8);
       case EnclineAccent.teal:
-        return isDark ? const Color(0xFF5EEAD4) : const Color(0xFF115E59);
+        return isDark ? const Color(0xFF2DD4BF) : const Color(0xFF0F766E);
       case EnclineAccent.graphite:
-        return isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569);
+        return isDark ? const Color(0xFFE5E5E5) : const Color(0xFF18181B);
     }
   }
 
   static ThemeData build(Brightness brightness, EnclineAccent accent) {
     final isDark = brightness == Brightness.dark;
-    final tokens = isDark ? EnclineTokens.dark : EnclineTokens.light;
+    final accentText = _accentTextFor(brightness, accent);
+    final tokens = isDark
+        ? EnclineTokens.darkFor(accentText)
+        : EnclineTokens.lightFor(accentText);
+
     final primary = primaryFor(brightness, accent);
     final onPrimary = _onPrimaryFor(brightness, accent);
-    final secondary = _secondaryFor(brightness, accent);
-    final background =
-        isDark ? const Color(0xFF0B0F14) : const Color(0xFFF5F7FA);
-    final surface = isDark ? const Color(0xFF121821) : const Color(0xFFFFFFFF);
-    final error = isDark ? const Color(0xFFF87171) : const Color(0xFFB91C1C);
-    final onError = isDark ? const Color(0xFF1F0808) : Colors.white;
+    final error = tokens.keyMismatch;
+    final onError = isDark ? Colors.black : Colors.white;
 
     final colorScheme = ColorScheme(
       brightness: brightness,
       primary: primary,
       onPrimary: onPrimary,
-      primaryContainer:
-          isDark ? primary.withValues(alpha: 0.16) : primary.withValues(alpha: 0.1),
-      onPrimaryContainer: tokens.textPrimary,
-      secondary: secondary,
+      primaryContainer: primary.withValues(alpha: 0.12),
+      onPrimaryContainer: tokens.accentText,
+      secondary: tokens.accentText,
       onSecondary: onPrimary,
-      secondaryContainer: tokens.surfaceElevated,
-      onSecondaryContainer: tokens.textPrimary,
+      secondaryContainer: tokens.surface2,
+      onSecondaryContainer: tokens.text1,
       error: error,
       onError: onError,
       errorContainer: tokens.keyMismatchBg,
       onErrorContainer: tokens.keyMismatch,
-      surface: surface,
-      onSurface: tokens.textPrimary,
-      onSurfaceVariant: tokens.textSecondary,
-      surfaceContainerLowest: background,
-      surfaceContainerLow: tokens.surfaceSubtle,
-      surfaceContainer: surface,
-      surfaceContainerHigh: tokens.surfaceElevated,
-      surfaceContainerHighest: tokens.surfaceElevated,
-      outline: tokens.borderSubtle,
+      surface: tokens.surface1,
+      onSurface: tokens.text1,
+      onSurfaceVariant: tokens.text2,
+      surfaceContainerLowest: tokens.bg,
+      surfaceContainerLow: tokens.surface1,
+      surfaceContainer: tokens.surface1,
+      surfaceContainerHigh: tokens.surface2,
+      surfaceContainerHighest: tokens.surface3,
+      outline: tokens.border,
       outlineVariant: tokens.borderStrong,
     );
 
     final baseTextTheme = TextTheme(
-      headlineLarge: TextStyle(
-        fontFamily: 'EnclineSans',
-        fontSize: 28,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.4,
-        color: tokens.textPrimary,
-      ),
-      headlineMedium: TextStyle(
-        fontFamily: 'EnclineSans',
-        fontSize: 22,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -0.2,
-        color: tokens.textPrimary,
-      ),
-      titleLarge: TextStyle(
-        fontFamily: 'EnclineSans',
-        fontSize: 18,
-        fontWeight: FontWeight.w700,
-        color: tokens.textPrimary,
-      ),
-      titleMedium: TextStyle(
-        fontFamily: 'EnclineSans',
-        fontSize: 15,
+      displayLarge: tokens.displayStyle(),
+      headlineLarge: tokens.displayStyle(),
+      headlineMedium: tokens.displayStyle().copyWith(fontSize: 22),
+      titleLarge: tokens.titleStyle().copyWith(fontSize: 18),
+      titleMedium: tokens.titleStyle(),
+      bodyLarge: tokens.bodyStyle(color: tokens.text1).copyWith(fontSize: 15),
+      bodyMedium: tokens.bodyStyle(),
+      labelLarge: tokens.bodyStyle(
+        color: tokens.text1,
         fontWeight: FontWeight.w600,
-        color: tokens.textPrimary,
       ),
-      bodyLarge: TextStyle(
-        fontFamily: 'EnclineSans',
-        fontSize: 15,
-        height: 1.45,
-        color: tokens.textPrimary,
-      ),
-      bodyMedium: TextStyle(
-        fontFamily: 'EnclineSans',
-        fontSize: 13.5,
-        height: 1.45,
-        color: tokens.textSecondary,
-      ),
-      labelLarge: TextStyle(
-        fontFamily: 'EnclineSans',
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-        color: tokens.textPrimary,
-      ),
-      labelMedium: TextStyle(
-        fontFamily: 'EnclineSans',
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-        color: tokens.textSecondary,
-      ),
-      bodySmall: TextStyle(
-        fontFamily: 'EnclineSans',
-        fontSize: 12,
-        height: 1.35,
-        color: tokens.textMuted,
-      ),
+      labelMedium: tokens.captionStyle(),
+      bodySmall: tokens.captionStyle(),
+      labelSmall: tokens.captionStyle(color: tokens.text3),
     );
 
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
-      fontFamily: 'EnclineSans',
-      scaffoldBackgroundColor: background,
+      fontFamily: tokens.sansFontFamily,
+      scaffoldBackgroundColor: tokens.bg,
       colorScheme: colorScheme,
       textTheme: baseTextTheme,
       extensions: [tokens],
-      dividerColor: tokens.borderSubtle,
+      dividerColor: tokens.border,
       dividerTheme: DividerThemeData(
-        color: tokens.borderSubtle,
+        color: tokens.border,
         thickness: 1,
         space: 1,
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: surface,
-        foregroundColor: tokens.textPrimary,
+        backgroundColor: tokens.surface1,
+        foregroundColor: tokens.text1,
         elevation: 0,
         scrolledUnderElevation: 0,
         surfaceTintColor: Colors.transparent,
         titleTextStyle: baseTextTheme.titleLarge,
-        shape: Border(bottom: BorderSide(color: tokens.borderSubtle, width: 1)),
+        shape: Border(bottom: BorderSide(color: tokens.border, width: 1)),
       ),
       cardTheme: CardThemeData(
-        color: surface,
+        color: tokens.surface1,
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(tokens.radiusLg),
-          side: BorderSide(color: tokens.borderSubtle, width: 1),
+          side: BorderSide(color: tokens.border, width: 1),
         ),
       ),
       iconButtonTheme: IconButtonThemeData(
@@ -173,13 +134,16 @@ class AppTheme {
             return RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(tokens.radiusSm),
               side: focused
-                  ? BorderSide(color: primary, width: 2)
+                  ? BorderSide(color: tokens.accentText, width: 2)
                   : BorderSide.none,
             );
           }),
           overlayColor: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.focused)) {
               return primary.withValues(alpha: 0.14);
+            }
+            if (states.contains(WidgetState.hovered)) {
+              return tokens.surface2;
             }
             return null;
           }),
@@ -188,12 +152,13 @@ class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: ButtonStyle(
           minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
+          foregroundColor: WidgetStatePropertyAll(tokens.accentText),
           shape: WidgetStateProperty.resolveWith((states) {
             final focused = states.contains(WidgetState.focused);
             return RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(tokens.radiusSm),
               side: focused
-                  ? BorderSide(color: primary, width: 2)
+                  ? BorderSide(color: tokens.accentText, width: 2)
                   : BorderSide.none,
             );
           }),
@@ -202,9 +167,10 @@ class AppTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: ButtonStyle(
           minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
+          elevation: const WidgetStatePropertyAll(0),
           side: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.focused)) {
-              return BorderSide(color: primary, width: 2);
+              return BorderSide(color: tokens.accentText, width: 2);
             }
             return BorderSide(color: tokens.borderStrong, width: 1);
           }),
@@ -218,12 +184,13 @@ class AppTheme {
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ButtonStyle(
           elevation: const WidgetStatePropertyAll(0),
+          shadowColor: const WidgetStatePropertyAll(Colors.transparent),
           minimumSize: const WidgetStatePropertyAll(Size(48, 48)),
           backgroundColor: WidgetStatePropertyAll(primary),
           foregroundColor: WidgetStatePropertyAll(onPrimary),
           side: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.focused)) {
-              return BorderSide(color: tokens.textPrimary, width: 2);
+              return BorderSide(color: tokens.text1, width: 2);
             }
             return BorderSide.none;
           }),
@@ -236,19 +203,19 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: tokens.surfaceSubtle,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        fillColor: tokens.surface2,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(tokens.radiusMd),
-          borderSide: BorderSide(color: tokens.borderSubtle, width: 1),
+          borderSide: BorderSide(color: tokens.border, width: 1),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(tokens.radiusMd),
-          borderSide: BorderSide(color: tokens.borderSubtle, width: 1),
+          borderSide: BorderSide(color: tokens.border, width: 1),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(tokens.radiusMd),
-          borderSide: BorderSide(color: primary, width: 2),
+          borderSide: BorderSide(color: tokens.accentText, width: 2),
         ),
         errorBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(tokens.radiusMd),
@@ -258,56 +225,57 @@ class AppTheme {
           borderRadius: BorderRadius.circular(tokens.radiusMd),
           borderSide: BorderSide(color: error, width: 2),
         ),
-        labelStyle: TextStyle(color: tokens.textSecondary),
-        hintStyle: TextStyle(color: tokens.textMuted),
+        labelStyle: TextStyle(color: tokens.text2),
+        hintStyle: TextStyle(color: tokens.text3),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: surface,
+        backgroundColor: tokens.surface1,
         elevation: 0,
         height: 68,
-        indicatorColor: primary.withValues(alpha: 0.16),
+        indicatorColor: tokens.surface3,
         iconTheme: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
-            color: selected ? primary : tokens.textSecondary,
+            color: selected ? tokens.accentText : tokens.text2,
             size: 22,
           );
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
-            fontFamily: 'EnclineSans',
+            fontFamily: tokens.sansFontFamily,
             fontSize: 12,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            color: selected ? primary : tokens.textSecondary,
+            fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+            color: selected ? tokens.accentText : tokens.text2,
           );
         }),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: surface,
+        backgroundColor: tokens.surface1,
         surfaceTintColor: Colors.transparent,
-        elevation: 2,
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(tokens.radiusLg),
-          side: BorderSide(color: tokens.borderSubtle, width: 1),
+          side: BorderSide(color: tokens.borderStrong, width: 1),
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: surface,
+        backgroundColor: tokens.surface1,
         surfaceTintColor: Colors.transparent,
-        elevation: 2,
+        elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
             top: Radius.circular(tokens.radiusLg),
           ),
-          side: BorderSide(color: tokens.borderSubtle, width: 1),
+          side: BorderSide(color: tokens.borderStrong, width: 1),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: tokens.surfaceElevated,
+        elevation: 0,
+        backgroundColor: tokens.surface3,
         contentTextStyle: TextStyle(
-          fontFamily: 'EnclineSans',
-          color: tokens.textPrimary,
+          fontFamily: tokens.sansFontFamily,
+          color: tokens.text1,
           fontSize: 13.5,
         ),
         behavior: SnackBarBehavior.floating,

@@ -17,12 +17,20 @@ class RoomShareCard extends StatelessWidget {
     required this.onEnterChat,
   });
 
-  String get _inviteLink {
-    if (kIsWeb) {
-      return '${Uri.base.origin}/#/join?room=$roomId';
+  static String buildInviteLink(
+    String roomId, {
+    bool isWebOverride = kIsWeb,
+    String? webOrigin,
+  }) {
+    final normalized = roomId.trim().toUpperCase();
+    if (isWebOverride) {
+      final origin = webOrigin ?? Uri.base.origin;
+      return '$origin/#/join?room=$normalized';
     }
-    return 'encline://join?room=$roomId';
+    return 'encline://join?room=$normalized';
   }
+
+  String get _inviteLink => buildInviteLink(roomId);
 
   void _copy(BuildContext context, String text, String message) {
     Clipboard.setData(ClipboardData(text: text));

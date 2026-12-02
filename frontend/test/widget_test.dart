@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend/core/navigation_state.dart';
@@ -60,6 +61,13 @@ void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});
+    PackageInfo.setMockInitialValues(
+      appName: 'Encline',
+      packageName: 'com.encline.app.frontend',
+      version: '1.0.2',
+      buildNumber: '5',
+      buildSignature: '',
+    );
   });
 
   testWidgets('App initialization and splash screen smoke test',
@@ -95,7 +103,7 @@ void main() {
     expect(find.text('Encline Private Workspace'), findsOneWidget);
     expect(find.text('Session Inspector'), findsNothing);
 
-    // 1440px: 3-pane layout (sidebar + workspace + Session Inspector)
+    // 1440px: 3-pane layout (>= 1280px: sidebar + workspace + Session Inspector)
     await _pumpTestApp(
       tester,
       size: const Size(1440, 900),
@@ -104,6 +112,18 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
     expect(find.text('Encline Private Workspace'), findsOneWidget);
     expect(find.text('Session Inspector'), findsOneWidget);
+    // Cipher Suite must live in Security Center only (no duplicates in Inspector)
+    expect(find.text('Cipher Suite'), findsNothing);
+
+    // 1279px falls into 2-pane mode without Inspector rail
+    await _pumpTestApp(
+      tester,
+      size: const Size(1279, 900),
+      child: const AppShell(),
+    );
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.text('Encline Private Workspace'), findsOneWidget);
+    expect(find.text('Session Inspector'), findsNothing);
   });
 
   testWidgets('Onboarding walks through 3 privacy & key setup steps',

@@ -36,10 +36,23 @@ class AppNavigationState extends ChangeNotifier {
   AppSection _activeSection = AppSection.chats;
   WorkspaceDestination _destination = const WelcomeDestination();
   bool _newRoomIsJoin = false;
+  bool _inspectorCollapsed = false;
 
   AppSection get activeSection => _activeSection;
   WorkspaceDestination get destination => _destination;
   bool get newRoomIsJoin => _newRoomIsJoin;
+  bool get inspectorCollapsed => _inspectorCollapsed;
+
+  void toggleInspector() {
+    _inspectorCollapsed = !_inspectorCollapsed;
+    notifyListeners();
+  }
+
+  void setInspectorCollapsed(bool collapsed) {
+    if (_inspectorCollapsed == collapsed) return;
+    _inspectorCollapsed = collapsed;
+    notifyListeners();
+  }
 
   void selectSection(AppSection section) {
     _activeSection = section;

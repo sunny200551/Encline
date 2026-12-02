@@ -1,9 +1,13 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../../core/app_logger.dart';
 import '../../core/navigation_state.dart';
 import '../../core/room_session_controller.dart';
 import '../../core/safety_number.dart';
+import '../../core/update_service.dart';
+import '../../core/web_update_listener.dart';
 import '../../models/room.dart';
 import '../../models/trusted_contact.dart';
 import '../../theme/encline_tokens.dart';
@@ -12,6 +16,7 @@ import '../../widgets/ui/encline_buttons.dart';
 import '../../widgets/ui/encline_card.dart';
 import '../../widgets/ui/encline_chip.dart';
 import '../../widgets/ui/encline_input.dart';
+import '../../widgets/ui/encline_pulse.dart';
 import '../chat/chat_screen.dart';
 import '../chat/reconnection_setup_sheet.dart';
 import '../chat/safety_number_screen.dart';
@@ -29,16 +34,50 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   List<Room> _recentRooms = [];
   List<TrustedContact> _trustedContacts = [];
   bool _isLoading = true;
+  StreamSubscription<void>? _webUpdateSub;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadLocalState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkForDeepLink());
+    _webUpdateSub = WebUpdateListener.watchForUpdate().listen((_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          duration: const Duration(days: 1),
+          content: const Text('Update available'),
+          action: SnackBarAction(
+            label: 'Reload',
+            onPressed: WebUpdateListener.activateWaitingAndReload,
+          ),
+        ),
+      );
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkForDeepLink();
+      if (mounted) {
+        unawaited(UpdateService.checkForUpdates(context));
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) {
+      unawaited(UpdateService.checkForUpdates(context));
+    }
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _webUpdateSub?.cancel();
+    super.dispose();
   }
 
   void _checkForDeepLink() {
@@ -366,107 +405,156 @@ class _AppShellState extends State<AppShell> {
   Widget build(BuildContext context) {
     final nav = context.watch<AppNavigationState>();
     final session = context.watch<RoomSessionController>();
+    final tokens = context.tokens;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final isThreePane = width >= 1100;
-        final isTwoPane = width >= 720 && width < 1100;
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+            nav.openCreate,
+        const SingleActivator(LogicalKeyboardKey.keyK, meta: true):
+            nav.openCreate,
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          if (nav.destination is SafetyNumberDestination &&
+              session.activeRoom != null) {
+            nav.openChat(session.activeRoom!.id);
+          } else if (nav.destination is SettingsDestination ||
+              nav.destination is CreateRoomDestination ||
+              nav.destination is JoinRoomDestination) {
+            nav.openWelcome();
+          } else if (!nav.inspectorCollapsed) {
+            nav.setInspectorCollapsed(true);
+          }
+        },
+      },
+      child: Focus(
+        autofocus: true,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final width = constraints.maxWidth;
+            final isThreePane = width >= 1280;
+            final isTwoPane = width >= 720 && width < 1280;
 
-        // Auto-route wide viewports into Chat when handshake completes
-        if ((isThreePane || isTwoPane) &&
-            session.activeRoom != null &&
-            session.status == SessionStatus.handshakeComplete &&
-            nav.destination is! ChatDestination &&
-            nav.destination is! SafetyNumberDestination &&
-            nav.destination is! CreateRoomDestination) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && session.activeRoom != null) {
-              nav.openChat(session.activeRoom!.id);
+            // Auto-route wide viewports into Chat when handshake completes
+            if ((isThreePane || isTwoPane) &&
+                session.activeRoom != null &&
+                session.status == SessionStatus.handshakeComplete &&
+                nav.destination is! ChatDestination &&
+                nav.destination is! SafetyNumberDestination &&
+                nav.destination is! CreateRoomDestination) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted && session.activeRoom != null) {
+                  nav.openChat(session.activeRoom!.id);
+                }
+              });
             }
-          });
-        }
 
-        if (isThreePane || isTwoPane) {
-          return Scaffold(
-            body: SafeArea(
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: isThreePane ? 300 : 310,
-                    child: SessionsListPane(
-                      nav: nav,
-                      session: session,
-                      recentRooms: _recentRooms,
-                      trustedContacts: _trustedContacts,
-                      isLoading: _isLoading,
-                      onOpenRoom: (r) =>
-                          _openRecentRoom(r, isCompact: false),
-                      onDeleteRoom: _deleteRoom,
-                      onReconnectContact: (c) =>
-                          _reconnectToContact(c, isCompact: false),
-                    ),
-                  ),
-                  Expanded(
-                    child: _buildWideWorkspace(nav, session),
-                  ),
-                  if (isThreePane)
-                    SizedBox(
-                      width: 320,
-                      child: InspectorPane(
-                        session: session,
-                        onCompareSafetyNumber: nav.openSafetyNumber,
-                        onSetupReconnection: () {
-                          if (session.activeRoom == null) return;
-                          showReconnectionSetupSheet(
-                            context: context,
-                            controller: session,
-                          );
-                        },
+            if (isThreePane || isTwoPane) {
+              final showInspector = isThreePane && !nav.inspectorCollapsed;
+              return Scaffold(
+                body: SafeArea(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        width: isThreePane ? 300 : 296,
+                        child: SessionsListPane(
+                          nav: nav,
+                          session: session,
+                          recentRooms: _recentRooms,
+                          trustedContacts: _trustedContacts,
+                          isLoading: _isLoading,
+                          onOpenRoom: (r) =>
+                              _openRecentRoom(r, isCompact: false),
+                          onDeleteRoom: _deleteRoom,
+                          onReconnectContact: (c) =>
+                              _reconnectToContact(c, isCompact: false),
+                        ),
                       ),
-                    ),
+                      Expanded(
+                        child: Stack(
+                          children: [
+                            Positioned.fill(
+                              child: _buildWideWorkspace(nav, session),
+                            ),
+                            if (isThreePane && nav.inspectorCollapsed)
+                              Positioned(
+                                top: tokens.spaceSm,
+                                right: tokens.spaceSm,
+                                child: Tooltip(
+                                  message: 'Show Session Inspector',
+                                  child: IconButton(
+                                    onPressed: () =>
+                                        nav.setInspectorCollapsed(false),
+                                    icon: const Icon(
+                                      Icons.vertical_split_outlined,
+                                      size: 20,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      if (showInspector)
+                        SizedBox(
+                          width: 312,
+                          child: InspectorPane(
+                            session: session,
+                            onCompareSafetyNumber: nav.openSafetyNumber,
+                            onSetupReconnection: () {
+                              if (session.activeRoom == null) return;
+                              showReconnectionSetupSheet(
+                                context: context,
+                                controller: session,
+                              );
+                            },
+                            onCollapse: () => nav.setInspectorCollapsed(true),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              );
+            }
+
+            // Mobile stacked layout (< 720px) with bottom navigation
+            return Scaffold(
+              body: SafeArea(
+                child: _buildCompactBody(nav, session),
+              ),
+              bottomNavigationBar: NavigationBar(
+                selectedIndex: nav.activeSection.index,
+                onDestinationSelected: (idx) {
+                  nav.selectSection(AppSection.values[idx]);
+                  _loadLocalState();
+                },
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.chat_bubble_outline),
+                    selectedIcon: Icon(Icons.chat_bubble),
+                    label: 'Chats',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.people_outline),
+                    selectedIcon: Icon(Icons.people),
+                    label: 'Contacts',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.add_circle_outline),
+                    selectedIcon: Icon(Icons.add_circle),
+                    label: 'New',
+                  ),
+                  NavigationDestination(
+                    icon: Icon(Icons.security_outlined),
+                    selectedIcon: Icon(Icons.security),
+                    label: 'Settings',
+                  ),
                 ],
               ),
-            ),
-          );
-        }
-
-        // Mobile stacked layout (< 720px) with bottom navigation
-        return Scaffold(
-          body: SafeArea(
-            child: _buildCompactBody(nav, session),
-          ),
-          bottomNavigationBar: NavigationBar(
-            selectedIndex: nav.activeSection.index,
-            onDestinationSelected: (idx) {
-              nav.selectSection(AppSection.values[idx]);
-              _loadLocalState();
-            },
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.chat_bubble_outline),
-                selectedIcon: Icon(Icons.chat_bubble),
-                label: 'Chats',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.people_outline),
-                selectedIcon: Icon(Icons.people),
-                label: 'Contacts',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.add_circle_outline),
-                selectedIcon: Icon(Icons.add_circle),
-                label: 'New',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.security_outlined),
-                selectedIcon: Icon(Icons.security),
-                label: 'Settings',
-              ),
-            ],
-          ),
-        );
-      },
+            );
+          },
+        ),
+      ),
     );
   }
 
@@ -595,13 +683,18 @@ class _CompactChatsTab extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.shield_outlined, color: colors.primary, size: 24),
+              Icon(Icons.shield_outlined, color: tokens.accentText, size: 22),
               SizedBox(width: tokens.spaceSm),
-              Text(
-                'ENCLINE',
-                style: context.textTheme.titleLarge?.copyWith(letterSpacing: 2),
+              Expanded(
+                child: Text(
+                  'ENCLINE',
+                  overflow: TextOverflow.ellipsis,
+                  style: tokens.wordmarkStyle(fontSize: 16).copyWith(
+                    letterSpacing: 2.4,
+                  ),
+                ),
               ),
-              const Spacer(),
+              SizedBox(width: tokens.spaceSm),
               const EnclineStatusBadge(
                 label: 'E2EE Ready',
                 icon: Icons.lock_outline,
@@ -609,38 +702,51 @@ class _CompactChatsTab extends StatelessWidget {
               ),
             ],
           ),
-          SizedBox(height: tokens.spaceLg),
+          SizedBox(height: tokens.spaceMd),
           Row(
             children: [
               Expanded(
                 child: EnclinePrimaryButton(
-                  label: 'Create Room',
+                  label: 'New room',
                   icon: Icons.add,
                   onPressed: onCreate,
                 ),
               ),
-              SizedBox(width: tokens.spaceMd),
+              SizedBox(width: tokens.spaceSm + 4),
               Expanded(
                 child: EnclineSecondaryButton(
-                  label: 'Join Room',
+                  label: 'Join',
                   icon: Icons.qr_code_scanner,
                   onPressed: onJoin,
                 ),
               ),
             ],
           ),
-          SizedBox(height: tokens.spaceXl),
+          SizedBox(height: tokens.spaceLg),
           Text('Recent Sessions', style: context.textTheme.titleMedium),
           SizedBox(height: tokens.spaceSm),
           Expanded(
             child: isLoading
-                ? const Center(child: CircularProgressIndicator())
+                ? Column(
+                    children: [
+                      const EnclinePulseBox(height: 60),
+                      SizedBox(height: tokens.spaceSm),
+                      const EnclinePulseBox(height: 60),
+                    ],
+                  )
                 : recentRooms.isEmpty
                     ? Center(
-                        child: Text(
-                          'No active rooms. Create or join one above.',
-                          textAlign: TextAlign.center,
-                          style: context.textTheme.bodyMedium,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.lock_outline, size: 28, color: tokens.text3),
+                            SizedBox(height: tokens.spaceSm),
+                            Text(
+                              'No active rooms right now.',
+                              textAlign: TextAlign.center,
+                              style: context.textTheme.bodyMedium,
+                            ),
+                          ],
                         ),
                       )
                     : ListView.separated(
@@ -736,13 +842,26 @@ class _CompactContactsTab extends StatelessWidget {
           SizedBox(height: tokens.spaceLg),
           Expanded(
             child: isLoading
-                ? const Center(child: CircularProgressIndicator())
+                ? Column(
+                    children: [
+                      const EnclinePulseBox(height: 60),
+                      SizedBox(height: tokens.spaceSm),
+                      const EnclinePulseBox(height: 60),
+                    ],
+                  )
                 : contacts.isEmpty
                     ? Center(
-                        child: Text(
-                          'No trusted contacts yet.\nVerify a peer\'s safety number in chat to pin them.',
-                          textAlign: TextAlign.center,
-                          style: context.textTheme.bodyMedium,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.people_outline, size: 28, color: tokens.text3),
+                            SizedBox(height: tokens.spaceSm),
+                            Text(
+                              'No trusted contacts yet.\nVerify a peer\'s safety number in chat to pin them.',
+                              textAlign: TextAlign.center,
+                              style: context.textTheme.bodyMedium,
+                            ),
+                          ],
                         ),
                       )
                     : ListView.separated(

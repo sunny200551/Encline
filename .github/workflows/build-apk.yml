@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - main
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 permissions:
@@ -34,29 +36,121 @@ jobs:
         run: |
           yes | flutter doctor --android-licenses || true
 
+      - name: Configure Android Release Signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+              echo "Release signing secrets (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD) are required on tag builds." >&2
+              exit 1
+            fi
+            echo "Signing secrets not set; skipping release keystore setup for non-tag build."
+            exit 0
+          fi
+
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > frontend/android/app/release.jks
+          cat > frontend/android/key.properties <<EOF
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=app/release.jks
+          EOF
+
+      - name: Resolve Version Metadata
+        id: version
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            VERSION_NAME="${GITHUB_REF_NAME#v}"
+          else
+            VERSION_NAME=$(sed -n 's/^version:[[:space:]]*\([0-9.]*\)+.*/\1/p' frontend/pubspec.yaml | head -n1)
+            [ -n "$VERSION_NAME" ] || VERSION_NAME="1.0.2"
+          fi
+          BUILD_NUMBER=$((10 + GITHUB_RUN_NUMBER))
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "build_number=$BUILD_NUMBER" >> "$GITHUB_OUTPUT"
+
       - name: Prepare Environment Config
         env:
           SIGNALING_URL: ${{ secrets.SIGNALING_URL }}
+          UPDATE_MANIFEST_URL: ${{ secrets.UPDATE_MANIFEST_URL }}
         run: |
           if [ -z "$SIGNALING_URL" ]; then
             echo "SIGNALING_URL secret is required for release APK builds." >&2
             exit 1
           fi
           mkdir -p frontend/env
-          node -e "const fs=require('fs'); fs.writeFileSync('frontend/env/app.env.json', JSON.stringify({ SIGNALING_URL: process.env.SIGNALING_URL }, null, 2));"
+          node -e "const fs=require('fs'); fs.writeFileSync('frontend/env/app.env.json', JSON.stringify({ SIGNALING_URL: process.env.SIGNALING_URL, UPDATE_MANIFEST_URL: process.env.UPDATE_MANIFEST_URL || '' }, null, 2));"
 
       - name: Install Dependencies
         run: |
           cd frontend
           flutter pub get
 
-      - name: Build Release APK
+      - name: Build Signed Release APK
         run: |
           cd frontend
-          flutter build apk --release --dart-define-from-file=env/app.env.json
+          flutter build apk --release \
+            --build-name="${{ steps.version.outputs.version_name }}" \
+            --build-number="${{ steps.version.outputs.build_number }}" \
+            --dart-define-from-file=env/app.env.json
+
+      - name: Package APK and Update Manifest
+        id: pkg
+        run: |
+          mkdir -p release-assets
+          APK_NAME="encline-v${{ steps.version.outputs.version_name }}+${{ steps.version.outputs.build_number }}.apk"
+          cp frontend/build/app/outputs/flutter-apk/app-release.apk "release-assets/$APK_NAME"
+          cp frontend/build/app/outputs/flutter-apk/app-release.apk "release-assets/encline-latest.apk"
+          SHA256=$(sha256sum "release-assets/$APK_NAME" | awk '{print $1}')
+          TAG_OR_LATEST="${GITHUB_REF_NAME}"
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            APK_URL="https://github.com/${{ github.repository }}/releases/download/${TAG_OR_LATEST}/${APK_NAME}"
+          else
+            APK_URL="https://github.com/${{ github.repository }}/releases/latest/download/encline-latest.apk"
+          fi
+          node -e "
+            const fs = require('fs');
+            const manifest = {
+              versionName: '${{ steps.version.outputs.version_name }}',
+              versionCode: Number('${{ steps.version.outputs.build_number }}'),
+              minSupportedVersionCode: 10,
+              apkUrl: '$APK_URL',
+              sha256: '$SHA256',
+              notes: 'Encline v${{ steps.version.outputs.version_name }} (build ${{ steps.version.outputs.build_number }})'
+            };
+            fs.writeFileSync('release-assets/version.json', JSON.stringify(manifest, null, 2));
+          "
+          echo "apk_name=$APK_NAME" >> "$GITHUB_OUTPUT"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: Encline-Release-APK
-          path: frontend/build/app/outputs/flutter-apk/app-release.apk
+          path: |
+            release-assets/${{ steps.pkg.outputs.apk_name }}
+            release-assets/version.json
+
+      - name: Publish GitHub Release on Tag
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              "release-assets/${{ steps.pkg.outputs.apk_name }}" \
+              "release-assets/encline-latest.apk" \
+              "release-assets/version.json" \
+              --clobber
+          else
+            gh release create "$TAG" \
+              "release-assets/${{ steps.pkg.outputs.apk_name }}" \
+              "release-assets/encline-latest.apk" \
+              "release-assets/version.json" \
+              --title "Encline $TAG" \
+              --notes "Signed release build for Encline $TAG."
+          fi

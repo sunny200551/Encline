@@ -110,7 +110,6 @@ class EnclineSecondaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.colors;
     final tokens = context.tokens;
 
     return Semantics(
@@ -124,11 +123,16 @@ class EnclineSecondaryButton extends StatelessWidget {
           padding: const WidgetStatePropertyAll(
             EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           ),
-          backgroundColor: WidgetStatePropertyAll(colors.surface),
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.hovered)) {
+              return tokens.surface2;
+            }
+            return tokens.surface1;
+          }),
           foregroundColor: WidgetStatePropertyAll(tokens.textPrimary),
           side: WidgetStateProperty.resolveWith((states) {
             if (states.contains(WidgetState.focused)) {
-              return BorderSide(color: colors.primary, width: 2);
+              return BorderSide(color: tokens.accentText, width: 2);
             }
             return BorderSide(color: tokens.borderStrong, width: 1);
           }),
@@ -144,7 +148,7 @@ class EnclineSecondaryButton extends StatelessWidget {
                 height: 20,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.2,
-                  color: colors.primary,
+                  color: tokens.accentText,
                 ),
               )
             : Row(
@@ -152,7 +156,7 @@ class EnclineSecondaryButton extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (icon != null) ...[
-                    Icon(icon, size: 18, color: colors.primary),
+                    Icon(icon, size: 18, color: tokens.accentText),
                     const SizedBox(width: 8),
                   ],
                   Flexible(
