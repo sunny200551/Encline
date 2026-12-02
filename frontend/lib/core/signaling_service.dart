@@ -40,7 +40,9 @@ class SignalingService {
     AppLogger.debug('Connecting to relay transport');
 
     final builder = io.OptionBuilder()
-        .setTransports(target.path != null ? ['websocket', 'polling'] : ['websocket'])
+        // Same-origin HTTP rewrites (e.g. /realtime on Vercel) cannot upgrade to WebSocket,
+        // so stay on HTTP long-polling when a proxy path is configured.
+        .setTransports(target.path != null ? ['polling'] : ['websocket', 'polling'])
         .disableAutoConnect();
 
     if (target.path != null) {
