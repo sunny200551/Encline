@@ -1,12 +1,12 @@
 {
-    "name": "frontend",
-    "short_name": "frontend",
+    "name": "Encline",
+    "short_name": "Encline",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#0B0F14",
+    "theme_color": "#0B0F14",
+    "description": "Ephemeral end-to-end encrypted messaging with verifiable safety numbers.",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {
