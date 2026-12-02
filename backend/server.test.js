@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const {
   createRelayServer,
   parseAllowedOrigins,
+  isOriginAllowed,
   generateRoomId,
   validateCreateRoomPayload,
   validateJoinRoomPayload,
@@ -164,6 +165,62 @@ test('HTTP server serves /health, sets helmet headers, and does not serve fronte
     const eioHandshake = JSON.parse(eioBody.slice(1));
     assert.equal(eioHandshake.pingInterval, 20000);
     assert.equal(eioHandshake.pingTimeout, 30000);
+
+    const blockedSocketRes = await fetch(`${baseUrl}/socket.io/?EIO=4&transport=polling`, {
+      headers: { Origin: 'https://evil.example' },
+    });
+    assert.equal(blockedSocketRes.status, 400);
+  } finally {
+    clearInterval(cleanupInterval);
+    io.close();
+    server.close();
+  }
+});
+
+test('isOriginAllowed handles explicit allowlists, localhost ports, and unset production ALLOWED_ORIGINS', () => {
+  assert.equal(
+    isOriginAllowed('https://evil.example', ['https://allowed.example'], { explicitAllowlist: true }),
+    false
+  );
+  assert.equal(
+    isOriginAllowed('http://localhost:51234', [], { explicitAllowlist: false, isProduction: false }),
+    true
+  );
+  assert.equal(
+    isOriginAllowed('http://evil.example', [], { explicitAllowlist: false, isProduction: false }),
+    false
+  );
+  assert.equal(
+    isOriginAllowed('https://app.example.com', [], { explicitAllowlist: false, isProduction: true }),
+    true
+  );
+});
+
+test('Engine.IO polling GET and POST succeed with Origin when ALLOWED_ORIGINS is unset in production mode', async () => {
+  const { server, io, cleanupInterval } = createRelayServer({ isProduction: true });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const addr = server.address();
+  const baseUrl = `http://127.0.0.1:${addr.port}`;
+  const origin = 'https://app.example.com';
+
+  try {
+    const getRes = await fetch(`${baseUrl}/socket.io/?EIO=4&transport=polling`, {
+      headers: { Origin: origin },
+    });
+    assert.equal(getRes.status, 200);
+    const body = await getRes.text();
+    const { sid } = JSON.parse(body.slice(1));
+
+    const postRes = await fetch(`${baseUrl}/socket.io/?EIO=4&transport=polling&sid=${encodeURIComponent(sid)}`, {
+      method: 'POST',
+      headers: {
+        Origin: origin,
+        'Content-Type': 'text/plain;charset=UTF-8',
+      },
+      body: '40',
+    });
+    assert.equal(postRes.status, 200);
+    assert.equal(await postRes.text(), 'ok');
   } finally {
     clearInterval(cleanupInterval);
     io.close();

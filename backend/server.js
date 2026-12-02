@@ -8,6 +8,9 @@ const { Server } = require('socket.io');
 const PORT = Number(process.env.PORT) || 3000;
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
+const LOCAL_ORIGIN_REGEX = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/i;
+const HTTPS_ORIGIN_REGEX = /^https:\/\/[a-z0-9.-]+(:\d+)?$/i;
+
 function parseAllowedOrigins(raw) {
   if (raw && raw.trim().length > 0) {
     return raw
@@ -24,6 +27,15 @@ function parseAllowedOrigins(raw) {
     'http://127.0.0.1:3000',
     'http://127.0.0.1:8080',
   ];
+}
+
+function isOriginAllowed(origin, origins, { explicitAllowlist = false, isProduction = IS_PRODUCTION } = {}) {
+  if (!origin) return true;
+  if (origins.includes(origin)) return true;
+  if (explicitAllowlist) return false;
+  if (LOCAL_ORIGIN_REGEX.test(origin)) return true;
+  if (isProduction && HTTPS_ORIGIN_REGEX.test(origin)) return true;
+  return false;
 }
 
 const allowedOrigins = parseAllowedOrigins(process.env.ALLOWED_ORIGINS);
@@ -265,7 +277,17 @@ function generateRoomId(existingRooms) {
 }
 
 function createRelayServer(options = {}) {
-  const origins = options.allowedOrigins ?? allowedOrigins;
+  const hasExplicitAllowlist =
+    options.allowedOrigins !== undefined ||
+    Boolean(process.env.ALLOWED_ORIGINS && process.env.ALLOWED_ORIGINS.trim().length > 0);
+  const origins =
+    options.allowedOrigins ?? parseAllowedOrigins(process.env.ALLOWED_ORIGINS);
+  const isProdMode = options.isProduction ?? IS_PRODUCTION;
+  const checkOrigin = (origin) =>
+    isOriginAllowed(origin, origins, {
+      explicitAllowlist: hasExplicitAllowlist,
+      isProduction: isProdMode,
+    });
   const app = express();
   app.set('trust proxy', 1);
   app.use(
@@ -282,7 +304,7 @@ function createRelayServer(options = {}) {
   app.use((req, res, next) => {
     const origin = req.headers.origin;
     if (origin) {
-      if (origins.includes(origin)) {
+      if (checkOrigin(origin)) {
         res.setHeader('Access-Control-Allow-Origin', origin);
         res.setHeader('Vary', 'Origin');
         res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
@@ -313,10 +335,7 @@ function createRelayServer(options = {}) {
     maxHttpBufferSize: MAX_HTTP_BUFFER_BYTES,
     cors: {
       origin: (origin, callback) => {
-        if (!origin) {
-          return callback(null, true);
-        }
-        if (origins.includes(origin)) {
+        if (checkOrigin(origin)) {
           return callback(null, true);
         }
         return callback(new Error('Origin not allowed'), false);
@@ -858,6 +877,7 @@ if (require.main === module) {
 module.exports = {
   createRelayServer,
   parseAllowedOrigins,
+  isOriginAllowed,
   generateRoomId,
   validateCreateRoomPayload,
   validateJoinRoomPayload,
