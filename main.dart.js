@@ -27291,7 +27291,7 @@ a8e:function a8e(){},
 a5S:function a5S(){},
 Sg:function Sg(){},
 ajT:function ajT(a){this.a=a},
-aN9(a,b,c){var s,r,q,p=a!==!1,o=B.d.ca("https://encline-backend.onrender.com")
+aN9(a,b,c){var s,r,q,p=a!==!1,o=B.d.ca("https://encline.onrender.com")
 if(o.length===0){if(p)return"/realtime"
 s=A.a_("SIGNALING_URL is not configured. Build with --dart-define-from-file=env/app.env.json.")
 throw A.e(s)}if(p&&B.d.bI(o,"/"))return o
