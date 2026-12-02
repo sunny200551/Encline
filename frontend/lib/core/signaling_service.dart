@@ -1,10 +1,14 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:socket_io_client/socket_io_client.dart' as io;
 import 'app_config.dart';
 import 'app_logger.dart';
 
 class SignalingService {
   io.Socket? _socket;
+
+  @visibleForTesting
+  io.Socket? get debugSocket => _socket;
 
   final _connectionController = StreamController<bool>.broadcast();
   final _peerJoinedController = StreamController<Map<String, dynamic>>.broadcast();
@@ -32,8 +36,12 @@ class SignalingService {
   String? get socketId => _socket?.id;
 
   void connect() {
-    if (_socket != null) {
-      _socket!.disconnect();
+    final existing = _socket;
+    if (existing != null) {
+      if (!existing.connected) {
+        existing.connect();
+      }
+      return;
     }
 
     final target = AppConfig.resolveSocketTarget();

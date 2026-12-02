@@ -153,6 +153,17 @@ test('HTTP server serves /health, sets helmet headers, and does not serve fronte
 
     const rootRes = await fetch(`${baseUrl}/`);
     assert.equal(rootRes.status, 404);
+
+    assert.equal(io.opts.pingInterval, 20000);
+    assert.equal(io.opts.pingTimeout, 30000);
+
+    const eioRes = await fetch(`${baseUrl}/socket.io/?EIO=4&transport=polling`);
+    assert.equal(eioRes.status, 200);
+    const eioBody = await eioRes.text();
+    assert.match(eioBody, /^0\{/);
+    const eioHandshake = JSON.parse(eioBody.slice(1));
+    assert.equal(eioHandshake.pingInterval, 20000);
+    assert.equal(eioHandshake.pingTimeout, 30000);
   } finally {
     clearInterval(cleanupInterval);
     io.close();

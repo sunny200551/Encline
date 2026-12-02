@@ -308,8 +308,8 @@ function createRelayServer(options = {}) {
 
   const server = http.createServer(app);
   const io = new Server(server, {
-    pingInterval: 10000,
-    pingTimeout: 5000,
+    pingInterval: Number(process.env.PING_INTERVAL_MS) || 20000,
+    pingTimeout: Number(process.env.PING_TIMEOUT_MS) || 30000,
     maxHttpBufferSize: MAX_HTTP_BUFFER_BYTES,
     cors: {
       origin: (origin, callback) => {
