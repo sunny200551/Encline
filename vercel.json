@@ -11,6 +11,10 @@
       "destination": "https://encline.onrender.com/socket.io/"
     },
     {
+      "source": "/realtime/",
+      "destination": "https://encline.onrender.com/socket.io/"
+    },
+    {
       "source": "/realtime/:path*",
       "destination": "https://encline.onrender.com/socket.io/:path*"
     }

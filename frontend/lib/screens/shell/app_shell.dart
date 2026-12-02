@@ -568,6 +568,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           recentRooms: _recentRooms,
           isLoading: _isLoading,
           activeRoomId: session.activeRoom?.id,
+          identityPublicKeyHex: session.myIdentityPublicKeyHex ?? '',
           onCreate: () => nav.setNewRoomMode(isJoin: false),
           onJoin: () => nav.setNewRoomMode(isJoin: true),
           onOpenRoom: (r) => _openRecentRoom(r, isCompact: true),
@@ -656,6 +657,7 @@ class _CompactChatsTab extends StatelessWidget {
   final List<Room> recentRooms;
   final bool isLoading;
   final String? activeRoomId;
+  final String identityPublicKeyHex;
   final VoidCallback onCreate;
   final VoidCallback onJoin;
   final ValueChanged<Room> onOpenRoom;
@@ -665,6 +667,7 @@ class _CompactChatsTab extends StatelessWidget {
     required this.recentRooms,
     required this.isLoading,
     required this.activeRoomId,
+    required this.identityPublicKeyHex,
     required this.onCreate,
     required this.onJoin,
     required this.onOpenRoom,
@@ -722,7 +725,52 @@ class _CompactChatsTab extends StatelessWidget {
               ),
             ],
           ),
-          SizedBox(height: tokens.spaceLg),
+          SizedBox(height: tokens.spaceMd),
+          if (identityPublicKeyHex.isNotEmpty) ...[
+            EnclineCard(
+              padding: EdgeInsets.symmetric(
+                horizontal: tokens.spaceMd,
+                vertical: tokens.spaceSm + 2,
+              ),
+              child: Row(
+                children: [
+                  IdenticonWidget(publicKeyHex: identityPublicKeyHex, size: 32),
+                  SizedBox(width: tokens.spaceSm + 4),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Device Identity', style: tokens.captionStyle()),
+                        Text(
+                          SafetyNumber.shortFingerprint(identityPublicKeyHex),
+                          style: tokens.monoStyle(
+                            fontSize: 12,
+                            color: tokens.text1,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.copy, size: 18),
+                    tooltip: 'Copy fingerprint',
+                    onPressed: () {
+                      Clipboard.setData(
+                        ClipboardData(text: identityPublicKeyHex),
+                      );
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Identity fingerprint copied.'),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(height: tokens.spaceLg),
+          ] else
+            SizedBox(height: tokens.spaceLg),
           Text('Recent Sessions', style: context.textTheme.titleMedium),
           SizedBox(height: tokens.spaceSm),
           Expanded(
@@ -745,6 +793,12 @@ class _CompactChatsTab extends StatelessWidget {
                               'No active rooms right now.',
                               textAlign: TextAlign.center,
                               style: context.textTheme.bodyMedium,
+                            ),
+                            SizedBox(height: tokens.spaceXs),
+                            Text(
+                              'Create a room or scan a peer QR code to begin.',
+                              textAlign: TextAlign.center,
+                              style: tokens.captionStyle(color: tokens.text3),
                             ),
                           ],
                         ),

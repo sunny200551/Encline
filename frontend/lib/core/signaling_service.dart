@@ -49,7 +49,13 @@ class SignalingService {
       builder.setPath(target.path!);
     }
 
-    _socket = io.io(target.origin, builder.build());
+    final options = builder.build();
+    if (target.path != null) {
+      // Disable trailing slash when proxied via /realtime so cleanUrls rewrites match reliably.
+      options['addTrailingSlash'] = false;
+    }
+
+    _socket = io.io(target.origin, options);
 
     _socket!.onConnect((_) {
       AppLogger.debug('Relay connection established');

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/room_session_controller.dart';
@@ -132,6 +133,27 @@ class InspectorPane extends StatelessWidget {
         ),
         SizedBox(height: tokens.spaceLg),
         const Divider(),
+        SizedBox(height: tokens.spaceMd),
+        Text('Readiness', style: tokens.captionStyle()),
+        SizedBox(height: tokens.spaceSm),
+        Wrap(
+          spacing: tokens.spaceSm,
+          runSpacing: tokens.spaceSm,
+          children: [
+            EnclineStatusBadge(
+              label: pubKey.isNotEmpty ? 'Identity Ready' : 'Generating Key',
+              icon: Icons.verified_user_outlined,
+              tone: pubKey.isNotEmpty
+                  ? EnclineBadgeTone.verified
+                  : EnclineBadgeTone.unverified,
+            ),
+            EnclineStatusBadge(
+              label: kIsWeb ? 'Memory Keystore' : 'Hardware Keystore',
+              icon: kIsWeb ? Icons.memory_outlined : Icons.security_outlined,
+              tone: EnclineBadgeTone.neutral,
+            ),
+          ],
+        ),
         SizedBox(height: tokens.spaceMd),
         Text(
           'Session telemetry, safety number comparison, and reconnection controls appear here once a room is open.',
