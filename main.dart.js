@@ -96250,7 +96250,7 @@ q=A.v(b,r)
 p=s.b
 o=p!=null
 n=t.s
-q.m(0,"transports",o?A.b(["websocket","polling"],n):A.b(["websocket"],n))
+q.m(0,"transports",o?A.b(["polling"],n):A.b(["websocket","polling"],n))
 q.m(0,"autoConnect",!1)
 if(o)q.m(0,"path",p)
 p=s.a
