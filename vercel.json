@@ -3,7 +3,7 @@
   "cleanUrls": true,
   "framework": null,
   "installCommand": "git clone https://github.com/flutter/flutter.git --depth 1 -b stable && export PATH=\"$PATH:`pwd`/flutter/bin\" && flutter doctor",
-  "buildCommand": "mkdir -p frontend/env && node -e \"const fs=require('fs'); fs.writeFileSync('frontend/env/app.env.json', JSON.stringify({ SIGNALING_URL: process.env.SIGNALING_URL || '/realtime' }, null, 2));\" && export PATH=\"$PATH:`pwd`/flutter/bin\" && cd frontend && flutter build web --release --dart-define-from-file=env/app.env.json",
+  "buildCommand": "node scripts/vercel-build.mjs",
   "outputDirectory": "frontend/build/web",
   "rewrites": [
     {
